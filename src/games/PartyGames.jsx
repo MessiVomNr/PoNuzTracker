@@ -25,6 +25,7 @@ export default function PartyGames({kind}){
  function build(){
   if(guess)return {kind,board:makeBoard(gens,count),turn:0,phase:"choose",ready:[false,false],history:[],pending:null,winner:-1};
   const [columns,rows]=layout.split("x").map(Number);
+  if(!gridsFor(mode).some(([x,y])=>x===columns&&y===rows))throw Error("Ungültiges Spielfeld.");
   return {kind,columns,rows,...initialMemory(makeMemory(gens,columns*rows/(mode==="pair"?2:3),mode),mode)};
  }
  async function start(join=false){
@@ -78,7 +79,7 @@ export default function PartyGames({kind}){
  const own=online?secret:localSecrets[state?.phase==="answer"?1-state.turn:state?.turn];
  const waiting=online&&state?.players?.length!==2;
  return <main className={"games-page party-page"+(state&&!waiting?" party-playing":"")}><section className="party-panel">
- <header className="party-compact-header"><button className="compact-back" onClick={()=>state||room?reset():nav("/games")} aria-label={state||room?"Zurück zu den Einstellungen":"Zurück zu den Spielen"}><span aria-hidden="true">←</span> Zurück</button><h1>{guess?"Wer ist es?":"Pokémon Memory"}</h1></header>
+ <header className="party-compact-header"><button className="compact-back" onClick={()=>{if(state||room){if(window.confirm("Spiel verlassen?"))reset();}else nav("/games");}} aria-label={state||room?"Zurück zu den Einstellungen":"Zurück zu den Spielen"}><span aria-hidden="true">←</span> Zurück</button><h1>{guess?"Wer ist es?":"Pokémon Memory"}</h1></header>
  {error&&<p role="alert" className="party-error">{error}</p>}
  {!state&&!room&&<div className="party-setup">
  <div className="party-segments" aria-label="Spielmodus">{[false,true].map(value=><button key={String(value)} aria-pressed={online===value} onClick={()=>setOnline(value)}>{value?"Online":"Lokal"}</button>)}</div>
