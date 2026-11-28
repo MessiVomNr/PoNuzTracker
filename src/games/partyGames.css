@@ -169,3 +169,21 @@ button.compact-game-link,button.compact-training-toggle{grid-template-columns:58
 .memory-fit-page .party-miss{flex:0 0 auto;margin:0!important;padding:3px 6px!important}
 .memory-fit-page .party-miss button{padding:5px 9px!important;font-size:.8rem!important}
 @media(max-width:600px){button.compact-game-link,button.compact-training-toggle{grid-template-columns:46px minmax(0,1fr) 15px;min-height:76px;padding:10px!important;gap:10px}.compact-game-icon{width:46px;height:46px}.compact-game-icon svg,.compact-game-icon img{width:32px;height:32px}.compact-game-link strong,.compact-training-toggle strong{font-size:1rem}.compact-game-link small,.compact-training-toggle small{font-size:.8rem}.memory-fit-page .party-card-brand{justify-content:space-evenly}.memory-fit-page .party-miss p{display:none}}
+
+/* Matching dropdowns and reversible card motion. */
+.party-select{min-width:0;font-size:.9rem;font-weight:750}
+.party-select input{padding:0!important;border:0!important;background:transparent!important;width:auto!important}
+.memory-fit-page .party-memory-grid .memory-flip{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;overflow:visible;perspective:700px;opacity:1}
+.memory-flip-inner{position:relative;display:block;width:100%;height:100%;transform-style:preserve-3d;transition:transform .38s cubic-bezier(.22,.75,.3,1)}
+.memory-flip.is-open .memory-flip-inner{transform:rotateY(180deg)}
+.memory-face{position:absolute;inset:0;box-sizing:border-box;border-radius:clamp(4px,.8vmin,10px);backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:clamp(2px,.5vmin,7px)}
+.memory-front{transform:rotateY(180deg);background:radial-gradient(circle at 50% 35%,#e3efff,#96b4d8);border:2px solid #e6bd55;color:#17223a}
+.memory-back{border:2px solid #5476b9;background:radial-gradient(ellipse at center,#f5faff 0%,#a3d3ff 13%,#3777c6 28%,#143c9b 54%,#071c56 82%);box-shadow:inset 0 0 0 3px #0a205b,0 5px 12px #02061766}
+.memory-back:before{content:"";position:absolute;inset:7px;border-radius:9px;background:repeating-conic-gradient(from -30deg at 50% 50%,transparent 0deg 15deg,#b9e3ff33 18deg 27deg,transparent 35deg 48deg);mask-image:radial-gradient(ellipse,#000 10%,transparent 80%);pointer-events:none}
+.memory-fit-page .party-memory-grid .memory-flip:not(:disabled):hover .memory-back{border-color:#a8c8ff;box-shadow:0 0 12px #60a5fa66}
+.memory-fit-page .memory-flip.is-collected{pointer-events:none;animation:memory-collect .65s ease-in-out forwards}
+@keyframes memory-collect{0%,55%{opacity:1;transform:scale(1)}70%{opacity:1;transform:scale(1.06)}100%{opacity:0;transform:scale(.45);visibility:hidden}}
+.party-panel .guess-fold{transition:transform .28s ease,opacity .28s ease,background .28s ease,filter .28s ease;transform-origin:center bottom}
+.party-panel .guess-fold.eliminated{transform:perspective(400px) rotateX(-24deg) scale(.92);opacity:.38}
+.party-panel .guess-fold.eliminated:hover{transform:perspective(400px) rotateX(-24deg) scale(.92)}
+@media(prefers-reduced-motion:reduce){.memory-flip-inner,.party-panel .guess-fold{transition:none!important}.memory-fit-page .memory-flip.is-collected{animation:none!important;visibility:hidden}}
