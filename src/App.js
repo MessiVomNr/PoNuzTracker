@@ -14,6 +14,7 @@ import DuoVersusAuction from "./pages/DuoVersusAuction";
 import PokemonInfo from "./pages/PokemonInfo";
 import Pokedex from "./pages/Pokedex";
 import GlobalEscapeMenu from "./components/GlobalEscapeMenu";
+import GlobalMusic from "./components/GlobalMusic";
 import MoveDex from "./pages/MoveDex";
 import MoveDetail from "./pages/MoveDetail";
 import TMStory from "./pages/TMStory";
@@ -75,6 +76,7 @@ function AppContent() {
   return (
     <>
       <GlobalEscapeMenu />
+      <GlobalMusic />
       <StarterThemeProvider key={location.pathname}>
       <Routes>
         <Route path="/" element={<HomeMode />} />
