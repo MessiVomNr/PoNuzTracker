@@ -132,3 +132,40 @@ button.compact-game-link:hover,button.compact-training-toggle:hover{border-color
 .party-playing .party-controls{margin:8px 0;padding:8px;gap:8px}
 .party-panel .compact-room{margin:6px 0;padding:6px 10px;font-size:.8rem}
 @media(max-width:600px){.compact-game-grid{grid-template-columns:1fr}.compact-hub-header,.party-compact-header{grid-template-columns:76px minmax(0,1fr) 12px;gap:6px}.party-memory-grid{--board-gap:4px}.party-memory-grid .party-card,.party-memory-grid .party-empty{padding:3px;min-height:48px;max-height:none}.party-memory-grid .party-card small{font-size:clamp(7px,1.5vw,11px)}.party-memory-grid .party-card-brand b{font-size:clamp(6px,1.7vw,12px)}.party-memory-grid .party-ball{border-width:2px}.party-scorebar{font-size:.7rem}.party-scorebar span{padding:4px}.party-scorebar strong{font-size:.7rem}}
+
+/* Restore the established games palette and comfortable menu proportions. */
+.compact-hub.games-hub-panel{width:min(1120px,100%);padding:clamp(20px,3vw,36px)}
+.compact-hub-header h1{font-size:clamp(1.8rem,4vw,3rem)!important}
+.compact-game-section{margin:22px 0}
+.compact-game-section h2{font-size:.9rem!important;margin-bottom:12px!important}
+.compact-game-grid{gap:14px}
+button.compact-game-link,button.compact-training-toggle{grid-template-columns:58px minmax(0,1fr) 20px;min-height:94px;padding:16px!important;gap:16px;background:linear-gradient(145deg,#17263c,#0c1626)!important;border-color:#36527a!important}
+.compact-game-icon{width:58px;height:58px;border-radius:50%;background:#0e192b;color:#c5d8f5}
+.compact-game-icon svg,.compact-game-icon img{width:39px;height:39px;object-fit:contain}
+.compact-game-icon .compact-silhouette{width:47px;height:47px;filter:brightness(0) invert(.85) drop-shadow(0 2px 2px #0008)}
+.compact-type-icon{font-size:1.8rem;font-weight:950}
+.compact-game-link strong,.compact-training-toggle strong{font-size:1.2rem}
+.compact-game-link small,.compact-training-toggle small{font-size:.9rem;margin-top:5px}
+.compact-training-grid{margin-top:14px}
+/* Memory owns the viewport, rather than inheriting page minimum heights. */
+.games-page.memory-fit-page{position:fixed!important;inset:0!important;box-sizing:border-box!important;width:100%!important;height:100dvh!important;min-height:0!important;max-height:100dvh!important;overflow:hidden!important;overscroll-behavior:none;background:#0b1423!important;padding:clamp(5px,1vw,14px)!important;display:flex!important;align-items:stretch!important;justify-content:center!important;z-index:10}
+.memory-fit-page .party-panel{display:flex!important;flex-direction:column;position:relative;box-sizing:border-box;width:100%!important;max-width:1600px!important;height:100%!important;min-height:0!important;max-height:100%!important;margin:0!important;padding:clamp(6px,1vw,14px)!important;overflow:hidden!important;background:#101b2b!important;border:1px solid #304158!important;border-radius:12px!important;box-shadow:none!important;backdrop-filter:none!important;gap:5px}
+.memory-fit-page .party-compact-header{flex:0 0 auto;margin:0!important}
+.memory-fit-page .party-scorebar{flex:0 0 auto;margin:0!important}
+.memory-fit-page .compact-room{flex:0 0 auto;margin:0!important;padding:3px 8px!important}
+.memory-fit-page .party-error{flex:0 0 auto;margin:0!important;padding:5px!important;font-size:.75rem}
+.memory-fit-page .party-collected{flex:0 0 auto;margin:0!important;padding:5px 8px!important;position:relative;z-index:3}
+.memory-fit-page .party-collected[open] .party-collections{position:absolute;top:100%;left:0;right:0;max-height:45dvh;overflow:auto;background:#101b2b;border:1px solid #52627b;border-radius:10px;padding:8px;box-shadow:0 8px 24px #0008}
+.memory-fit-page .memory-board-space{flex:1 1 0;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;container-type:size;overflow:hidden}
+.memory-fit-page .party-memory-grid{--board-gap:clamp(3px,.65vmin,10px);--card-h:min(calc((100cqh - (var(--board-rows) - 1)*var(--board-gap))/var(--board-rows)),calc((100cqw - (var(--board-cols) - 1)*var(--board-gap))/var(--board-cols)*1.25));width:calc(var(--card-h)*.8*var(--board-cols) + (var(--board-cols) - 1)*var(--board-gap))!important;height:calc(var(--card-h)*var(--board-rows) + (var(--board-rows) - 1)*var(--board-gap))!important;grid-template-columns:repeat(var(--board-cols),minmax(0,1fr))!important;grid-template-rows:repeat(var(--board-rows),minmax(0,1fr))!important;gap:var(--board-gap)!important;margin:0!important;max-width:100%;max-height:100%;min-height:0}
+.memory-fit-page .party-memory-grid .party-card,.memory-fit-page .party-memory-grid .party-empty{height:100%!important;min-height:0!important;max-height:none!important;min-width:0!important;aspect-ratio:auto!important;margin:0!important;padding:clamp(2px,.5vmin,7px);border-radius:clamp(4px,.8vmin,10px);overflow:hidden}
+.memory-fit-page .party-memory-grid .party-card:hover:not(:disabled){transform:none}
+.memory-fit-page .party-card-brand b{font-size:clamp(6px,calc(var(--card-h)*.12),22px)}
+.memory-fit-page .party-card-brand .party-ball{width:min(47%,calc(var(--card-h)*.35));border-width:2px}
+.memory-fit-page .party-card-brand .party-ball:after{border-width:2px}
+.memory-fit-page .party-card small{font-size:clamp(6px,calc(var(--card-h)*.085),14px);flex:0 0 auto}
+.memory-fit-page .party-memory-grid .party-picture{height:auto;flex:1 1 0;min-height:0}
+.memory-fit-page .party-memory-grid .party-picture[class*="part-"]{flex:0 0 33%;height:33%}
+.memory-fit-page .party-miss{flex:0 0 auto;margin:0!important;padding:3px 6px!important}
+.memory-fit-page .party-miss button{padding:5px 9px!important;font-size:.8rem!important}
+@media(max-width:600px){button.compact-game-link,button.compact-training-toggle{grid-template-columns:46px minmax(0,1fr) 15px;min-height:76px;padding:10px!important;gap:10px}.compact-game-icon{width:46px;height:46px}.compact-game-icon svg,.compact-game-icon img{width:32px;height:32px}.compact-game-link strong,.compact-training-toggle strong{font-size:1rem}.compact-game-link small,.compact-training-toggle small{font-size:.8rem}.memory-fit-page .party-card-brand{justify-content:space-evenly}.memory-fit-page .party-miss p{display:none}}
