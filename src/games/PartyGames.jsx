@@ -1,4 +1,4 @@
-import React,{useState,useEffect} from "react";
+import React,{useState,useEffect,useLayoutEffect,useRef} from "react";
 import {useNavigate} from "react-router-dom";
 import {doc,onSnapshot,runTransaction} from "firebase/firestore";
 import {db,ensureAnonAuth} from "../firebase";
@@ -110,6 +110,8 @@ export default function PartyGames({kind}){
  const own=online?secret:localSecrets[state?.phase==="answer"?1-state.turn:state?.turn];
  const waiting=online&&state?.players?.length!==(state?.playerCount||2);
  const memoryPlaying=!guess&&!!state&&!waiting;
+ const boardRef=useRef(null);
+ const [boardSize,setBoardSize]=useState({width:0,height:0});
  const [pokemonTypes,setPokemonTypes]=useState({});
  const typeIds=(!guess&&state?.cards?[...new Set(state.cards.map(card=>card.id))].sort((a,b)=>a-b):[]).join(",");
  useEffect(()=>{if(!typeIds)return;let cancelled=false;const ids=typeIds.split(",").map(Number);
@@ -119,7 +121,23 @@ export default function PartyGames({kind}){
  useEffect(()=>{const resize=()=>setLandscape(window.innerWidth>=window.innerHeight);window.addEventListener("resize",resize);return()=>window.removeEventListener("resize",resize);},[]);
  const cols=state?.columns||6, rows=state?.rows||Math.ceil((state?.cards?.length||24)/cols);
  const boardCols=landscape?Math.max(cols,rows):Math.min(cols,rows),boardRows=landscape?Math.min(cols,rows):Math.max(cols,rows);
- useEffect(()=>{if(!memoryPlaying)return;const root=document.documentElement;const body=document.body;const prev=[root.style.overflow,body.style.overflow];root.style.overflow="hidden";body.style.overflow="hidden";return()=>{root.style.overflow=prev[0];body.style.overflow=prev[1];};},[memoryPlaying]);
+ useLayoutEffect(()=>{
+ if(!memoryPlaying)return;
+ const root=document.documentElement,body=document.body;
+ if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
+ window.scrollTo(0,0);
+ root.classList.add("memory-round-active");body.classList.add("memory-round-active");
+ const el=boardRef.current;
+ const measure=()=>{if(el){const rect=el.getBoundingClientRect();setBoardSize({width:rect.width,height:rect.height});}};
+ measure();
+ const observer=typeof ResizeObserver==="function"?new ResizeObserver(measure):null;
+ if(el&&observer)observer.observe(el);
+ window.addEventListener("resize",measure);
+ window.visualViewport?.addEventListener("resize",measure);
+ return()=>{observer?.disconnect();window.removeEventListener("resize",measure);window.visualViewport?.removeEventListener("resize",measure);root.classList.remove("memory-round-active");body.classList.remove("memory-round-active");};
+ },[memoryPlaying]);
+ const boardGap=landscape?7:4;
+ const cardHeight=Math.max(0,Math.min((boardSize.height-(boardRows-1)*boardGap)/boardRows,(boardSize.width-(boardCols-1)*boardGap)/boardCols*1.25));
  return <main className={"games-page party-page"+(state&&!waiting?" party-playing":"")+(memoryPlaying?" memory-fit-page":"")}><section className="party-panel">
  <header className="party-compact-header"><button className="compact-back" onClick={()=>{if(state||room){reset();}else nav("/games");}} aria-label={state||room?"Zurück zu den Einstellungen":"Zurück zu den Spielen"}><span aria-hidden="true">←</span> Zurück</button><h1>{guess?"Wer ist es?":"Pokémon Memory"}</h1></header>
  {error&&<p role="alert" className="party-error">{error}</p>}
@@ -138,7 +156,7 @@ export default function PartyGames({kind}){
  </div>}
  {room&&<p className="party-room compact-room">Raumcode: <strong>{room}</strong> · {state?.players?.length||0}/{state?.playerCount||2} Spieler</p>}
  {state&&<>{waiting?<p>Warte auf weitere Spieler …</p>:!guess?<><div className="memory-turn-status" role="status"><strong>{memoryStatus(state)}</strong>{online&&<small>Du: {playerName(state,player)}</small>}</div>
- <div className="memory-arena"><div className="memory-side-column left">{state.scores.map((_,i)=>i%2===0?<MemoryCollection key={i} state={state} player={i} pokemonTypes={pokemonTypes}/>:null)}</div><div className="memory-board-space"><div className="party-grid party-memory-grid" style={{"--board-cols":boardCols,"--board-rows":boardRows}}>{state.cards.map((card,i)=>{const matched=state.matched.includes(i);const shown=state.open.includes(i)||matched;const types=pokemonTypes[card.id]||[];return <button key={card.key} className={"party-card memory-flip "+(shown?"is-open":"")+(matched?" is-collected":"")} disabled={!active||state.phase!=="play"||shown} onClick={()=>change(s=>memoryMove(s,i,player))} aria-label={shown?(state.mode==="parts"?"Aufgedeckter Bildausschnitt":nameOf(card.id)):"Karte "+(i+1)}><span className="memory-flip-inner"><MemoryFront card={card} types={types} mode={state.mode} shown={shown}/><span className="memory-face memory-back" aria-hidden={shown}><span className="party-card-brand"><b>Pokémon</b><span className="party-ball"/><b>Pokémon</b></span></span></span></button>;})}</div></div><div className="memory-side-column right">{state.scores.map((_,i)=>i%2===1?<MemoryCollection key={i} state={state} player={i} pokemonTypes={pokemonTypes}/>:null)}</div></div>
+ <div className="memory-arena"><div className="memory-side-column left">{state.scores.map((_,i)=>i%2===0?<MemoryCollection key={i} state={state} player={i} pokemonTypes={pokemonTypes}/>:null)}</div><div className="memory-board-space" ref={boardRef}><div className="party-grid party-memory-grid" style={{"--board-cols":boardCols,"--board-rows":boardRows,"--measured-card-h":cardHeight>0?cardHeight+"px":"60px","--measured-gap":boardGap+"px"}}>{state.cards.map((card,i)=>{const matched=state.matched.includes(i);const shown=state.open.includes(i)||matched;const types=pokemonTypes[card.id]||[];return <button key={card.key} className={"party-card memory-flip "+(shown?"is-open":"")+(matched?" is-collected":"")} disabled={!active||state.phase!=="play"||shown} onClick={()=>change(s=>memoryMove(s,i,player))} aria-label={shown?(state.mode==="parts"?"Aufgedeckter Bildausschnitt":nameOf(card.id)):"Karte "+(i+1)}><span className="memory-flip-inner"><MemoryFront card={card} types={types} mode={state.mode} shown={shown}/><span className="memory-face memory-back" aria-hidden={shown}><span className="party-card-brand"><b>Pokémon</b><span className="party-ball"/><b>Pokémon</b></span></span></span></button>;})}</div></div><div className="memory-side-column right">{state.scores.map((_,i)=>i%2===1?<MemoryCollection key={i} state={state} player={i} pokemonTypes={pokemonTypes}/>:null)}</div></div>
  {state.phase==="miss"&&<div className="party-miss" role="status"><p>Keine passende Gruppe.</p><button className="party-primary" disabled={!active} onClick={()=>change(s=>clearMiss(s,player))}>Karten umdrehen & Spieler wechseln</button></div>}</>:<>
  {handoff?<div className="party-handoff"><h2>Gerät weitergeben</h2><p>Nur der nächste Spieler darf auf den Bildschirm schauen.</p><button onClick={()=>setHandoff(false)}>Bereit</button></div>:state.phase==="choose"?<><h2>{online?(state.ready[player]?"Warte auf Gegner":"Wähle dein geheimes Pokémon"):"Spieler "+(localSecrets.length+1)+": Wähle dein geheimes Pokémon"}</h2>{(!online||!state.ready[player])&&<div className="party-grid">{state.board.map(id=><button className="party-card" key={id} onClick={()=>choose(id)}><img src={art(id)} alt=""/><small>{nameOf(id)}</small></button>)}</div>}</>:state.phase==="finished"?<h2>Spieler {state.winner+1} gewinnt!</h2>:<>
  <h2>Spieler {state.turn+1} {state.phase==="ask"?"fragt":"wartet auf Antwort"}</h2>
