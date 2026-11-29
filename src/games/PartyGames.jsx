@@ -15,20 +15,33 @@ function TypeCorners({types}){
  if(!types?.length)return null;
  return [types[0],types[1]||types[0]].map((type,i)=><img key={i} className={"memory-type-icon "+(i?"bottom":"top")} src={"/type-icons/"+type+".png"} alt={getTypeLabel(type)}/>);
 }
-function MemoryCollection({state,player}){
- return <aside className={"memory-player-side player-"+player+(state.turn===player&&state.phase!=="finished"?" current":"")} aria-label={"Sammlung Spieler "+(player+1)}>
- <div className="memory-side-heading"><strong>Spieler {player+1}</strong><b>{state.scores[player]} Pkt.</b></div>
- <div className="memory-side-groups">{Object.entries(state.owners||{}).filter(([,owner])=>owner===player).map(([group])=>{
+const memoryColor=type=>({normal:"#a9b0bc",ground:"#a46536",rock:"#c6ad7a"}[type]||getTypeColor(type));
+const playerName=(state,p)=>state.playerNames?.[p]||"Spieler "+(p+1);
+function frontStyle(types){return types.length?{"--memory-type-color":memoryColor(types[0]),"--memory-second-color":memoryColor(types[1]||types[0])}:undefined;}
+function MemoryFront({card,types,mode,won=false,shown=true}){
+ return <span className={"memory-face memory-front"+(won?" memory-won-card":"")} aria-hidden={!shown} style={frontStyle(types)}><TypeCorners types={types}/><span className={"party-picture "+(mode==="parts"&&!won?"part-"+card.part:"")}><img src={art(card.id)} alt={mode==="parts"&&!won?"Bildausschnitt":nameOf(card.id)}/></span>{(mode!=="parts"||won)&&<small>{nameOf(card.id)}</small>}</span>;
+}
+function MemoryCollection({state,player,pokemonTypes}){
+ const groups=Object.entries(state.owners||{}).filter(([,owner])=>owner===player);
+ return <aside className={"memory-player-side player-"+player+(state.turn===player&&state.phase!=="finished"?" current":"")} aria-label={"Sammlung "+playerName(state,player)}>
+ <div className="memory-side-heading"><strong>{playerName(state,player)}</strong><b>{state.scores[player]} Pkt.</b></div>
+ <div className="memory-side-groups" style={{"--won-count":Math.max(1,groups.length)}}>{groups.map(([group])=>{
  const cards=state.cards.filter(card=>String(card.group)===group).sort((a,b)=>a.part-b.part);
- const ids=[...new Set(cards.map(card=>card.id))];
- return <div className="memory-won-group" key={group} title={ids.map(nameOf).join(" · ")}>{ids.map(id=><img key={id} src={art(id)} alt={nameOf(id)}/>)}</div>;
+ const unique=cards.filter((card,i)=>cards.findIndex(c=>c.id===card.id)===i);
+ return <div className="memory-won-group" key={group} title={unique.map(card=>nameOf(card.id)).join(" · ")}>{unique.map(card=><MemoryFront key={card.key} card={card} types={pokemonTypes[card.id]||[]} mode={state.mode} won/>)}</div>;
  })}</div></aside>;
+}
+function memoryStatus(state){
+ if(state.phase!=="finished")return playerName(state,state.turn)+" ist am Zug";
+ const best=Math.max(...state.scores), winners=state.scores.map((score,i)=>score===best?playerName(state,i):null).filter(Boolean);
+ return winners.length===1?winners[0]+" gewinnt!":"Unentschieden: "+winners.join(", ");
 }
 const GRIDS=[[4,3],[4,4],[5,4],[6,4],[6,5],[6,6],[7,6],[8,6]];
 const gridsFor=mode=>GRIDS.filter(([x,y])=>(x*y)%(mode==="pair"?2:3)===0);
 export default function PartyGames({kind}){
  const guess=kind==="guess",nav=useNavigate();
  const [gens,setGens]=useState(GENS),[count,setCount]=useState(guess?24:8),[mode,setMode]=useState("pair");
+ const [playerCount,setPlayerCount]=useState(2),[playerNames,setPlayerNames]=useState(["","","",""]);
  const [layout,setLayout]=useState("5x4"),[onlineAction,setOnlineAction]=useState("create");
  const [online,setOnline]=useState(false),[code,setCode]=useState(""),[room,setRoom]=useState(""),[uid,setUid]=useState("");
  const [state,setState]=useState(null),[error,setError]=useState(""),[busy,setBusy]=useState(false);
@@ -44,7 +57,7 @@ export default function PartyGames({kind}){
   if(guess)return {kind,board:makeBoard(gens,count),turn:0,phase:"choose",ready:[false,false],history:[],pending:null,winner:-1};
   const [columns,rows]=layout.split("x").map(Number);
   if(!gridsFor(mode).some(([x,y])=>x===columns&&y===rows))throw Error("Ungültiges Spielfeld.");
-  return {kind,columns,rows,...initialMemory(makeMemory(gens,columns*rows/(mode==="pair"?2:3),mode),mode)};
+  return {kind,columns,rows,...initialMemory(makeMemory(gens,columns*rows/(mode==="pair"?2:3),mode),mode,playerCount),playerNames:Array.from({length:playerCount},(_,i)=>online?(i===0?playerNames[0].trim()||"Spieler 1":"Spieler "+(i+1)):(playerNames[i].trim()||"Spieler "+(i+1)))};
  }
  async function start(join=false){
   setError("");setBusy(true);
@@ -57,7 +70,7 @@ export default function PartyGames({kind}){
    const ref=doc(db,"partyGameRooms",key);
    await runTransaction(db,async tx=>{
     const snap=await tx.get(ref);
-    if(join){if(!snap.exists())throw Error("Raum nicht gefunden.");const data=snap.data();if(data.kind!==kind)throw Error("Falscher Spieltyp.");if(data.players.includes(user.uid))throw Error("Du bist bereits in diesem Raum. Nutze für Spieler 2 ein anderes Browserprofil.");if(data.players.length!==1)throw Error("Raum ist voll.");tx.update(ref,{players:[...data.players,user.uid]});}
+    if(join){if(!snap.exists())throw Error("Raum nicht gefunden.");const data=snap.data();if(data.kind!==kind)throw Error("Falscher Spieltyp.");if(data.players.includes(user.uid))throw Error("Du bist bereits in diesem Raum. Nutze für Spieler 2 ein anderes Browserprofil.");if(data.players.length>=(data.playerCount||2))throw Error("Raum ist voll.");const update={players:[...data.players,user.uid]};if(!guess){const names=[...(data.playerNames||Array.from({length:data.playerCount||2},(_,i)=>"Spieler "+(i+1)))];names[data.players.length]=playerNames[0].trim()||"Spieler "+(data.players.length+1);update.playerNames=names;}tx.update(ref,update);}
     else {if(snap.exists())throw Error("Code belegt. Erstelle einen neuen Raum.");tx.set(ref,{...build(),players:[user.uid],createdAt:Date.now()});}
    });
    setRoom(key);
@@ -68,7 +81,7 @@ export default function PartyGames({kind}){
   try{
    if(!online){setState(s=>fn(s));return;}
    const ref=doc(db,"partyGameRooms",room);
-   await runTransaction(db,async tx=>{const snap=await tx.get(ref);if(!snap.exists())throw Error("Raum gelöscht.");const s=snap.data();if(s.players.length!==2||!s.players.includes(uid))return;const next=fn(s);if(next!==s)tx.set(ref,next);});
+   await runTransaction(db,async tx=>{const snap=await tx.get(ref);if(!snap.exists())throw Error("Raum gelöscht.");const s=snap.data();if(s.players.length!==(s.playerCount||2)||!s.players.includes(uid))return;const next=fn(s);if(next!==s)tx.set(ref,next);});
   }catch(e){setError(e.message);}
  }
  function reset(){setRoom("");setState(null);setReveal(false);setPick(null);setQuestion("");setLocalHidden([[],[]]);setSecret(null);setHidden([]);setLocalSecrets([]);setHandoff(false);setError("");}
@@ -95,7 +108,7 @@ export default function PartyGames({kind}){
  function toggle(id){if(online)setHidden(h=>h.includes(id)?h.filter(x=>x!==id):[...h,id]);else setLocalHidden(h=>h.map((a,i)=>i===player?(a.includes(id)?a.filter(x=>x!==id):[...a,id]):a));}
  const excluded=online?hidden:localHidden[player]||[];
  const own=online?secret:localSecrets[state?.phase==="answer"?1-state.turn:state?.turn];
- const waiting=online&&state?.players?.length!==2;
+ const waiting=online&&state?.players?.length!==(state?.playerCount||2);
  const memoryPlaying=!guess&&!!state&&!waiting;
  const [pokemonTypes,setPokemonTypes]=useState({});
  const typeIds=(!guess&&state?.cards?[...new Set(state.cards.map(card=>card.id))].sort((a,b)=>a-b):[]).join(",");
@@ -113,17 +126,19 @@ export default function PartyGames({kind}){
  {!state&&!room&&<div className="party-setup">
  <div className="party-segments" aria-label="Spielmodus">{[false,true].map(value=><button key={String(value)} aria-pressed={online===value} onClick={()=>setOnline(value)}>{value?"Online":"Lokal"}</button>)}</div>
  {online&&<div className="party-segments secondary"><button aria-pressed={onlineAction==="create"} onClick={()=>setOnlineAction("create")}>Raum erstellen</button><button aria-pressed={onlineAction==="join"} onClick={()=>setOnlineAction("join")}>Beitreten</button></div>}
- {online&&onlineAction==="join"?<div className="party-setup-fields"><label>Raumcode<input placeholder="8-stelliger Code" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} maxLength={8}/></label><button className="party-primary" disabled={busy||code.trim().length!==8} onClick={()=>start(true)}>Beitreten</button></div>:<>
+ {online&&onlineAction==="join"?<div className="party-setup-fields">{!guess&&<label>Dein Name<input maxLength={20} value={playerNames[0]} onChange={e=>setPlayerNames(n=>n.map((v,i)=>i===0?e.target.value:v))} placeholder="Dein Name"/></label>}<label>Raumcode<input placeholder="8-stelliger Code" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} maxLength={8}/></label><button className="party-primary" disabled={busy||code.trim().length!==8} onClick={()=>start(true)}>Beitreten</button></div>:<>
  <div className="party-setup-fields">
+ {!guess&&<label>Spieler<PartySelect label="Spieleranzahl" value={playerCount} onChange={setPlayerCount} options={[2,3,4].map(n=>({value:n,label:n+" Spieler"}))}/></label>}
  {!guess&&<label>Kartenmodus<PartySelect label="Kartenmodus" value={mode} onChange={next=>{setMode(next);if(!gridsFor(next).some(([x,y])=>x+"x"+y===layout))setLayout("6x4");}} options={[{value:"pair",label:"2er – gleiche Pokémon"},{value:"evolution",label:"3er – Entwicklungen"},{value:"parts",label:"3er – Bildausschnitte"}]}/></label>}
  {guess?<label>Pokémon<PartySelect label="Pokémon" value={count} onChange={setCount} options={[12,18,24,30,36,48].map(n=>({value:n,label:String(n)}))}/></label>:<label>Spielfeld<PartySelect label="Spielfeld" value={layout} onChange={setLayout} options={gridsFor(mode).map(([x,y])=>({value:x+"x"+y,label:x+" × "+y+" · "+x*y+" Karten"}))}/></label>}
  </div>
+ {!guess&&<div className="party-name-fields">{Array.from({length:online?1:playerCount},(_,i)=><label key={i}>{online?"Dein Name":"Spieler "+(i+1)}<input maxLength={20} placeholder={"Spieler "+(i+1)} value={playerNames[i]} onChange={e=>setPlayerNames(n=>n.map((v,j)=>j===i?e.target.value:v))}/></label>)}</div>}
  <details className="party-gen-settings"><summary>Generationen · {gens.length===9?"Alle":gens.length?gens.join(", "):"Keine"}</summary><GenerationFilter generations={gens} onToggle={g=>setGens(a=>a.includes(g)?a.filter(x=>x!==g):[...a,g])} onOnly={g=>setGens([g])} onAll={()=>setGens(GENS)} onClear={()=>setGens([])}/></details>
  <button className="party-primary party-start" disabled={busy||!gens.length} onClick={()=>{setLocalHidden([[],[]]);start();}}>{online?"Raum erstellen":"Spiel starten"}</button></>}
  </div>}
- {room&&<p className="party-room compact-room">Raumcode: <strong>{room}</strong> · {state?.players?.length||0}/2 Spieler</p>}
- {state&&<>{waiting?<p>Warte auf Spieler 2 …</p>:!guess?<><div className="party-scorebar" role="status"><span className={state.turn===0&&state.phase!=="finished"?"score-active":""}>Spieler 1 <b>{state.scores[0]}</b></span><strong>{state.phase==="finished"?(state.scores[0]===state.scores[1]?"Unentschieden":"Spieler "+(state.scores[0]>state.scores[1]?1:2)+" gewinnt"):"Spieler "+(state.turn+1)+" am Zug"}{online&&" · Du: "+(player+1)}</strong><span className={state.turn===1&&state.phase!=="finished"?"score-active":""}>Spieler 2 <b>{state.scores[1]}</b></span></div>
- <div className="memory-arena"><MemoryCollection state={state} player={0}/><div className="memory-board-space"><div className="party-grid party-memory-grid" style={{"--board-cols":boardCols,"--board-rows":boardRows}}>{state.cards.map((card,i)=>{const matched=state.matched.includes(i);const shown=state.open.includes(i)||matched;const types=pokemonTypes[card.id]||[];return <button key={card.key} className={"party-card memory-flip "+(shown?"is-open":"")+(matched?" is-collected":"")} disabled={!active||state.phase!=="play"||shown} onClick={()=>change(s=>memoryMove(s,i,player))} aria-label={shown?(state.mode==="parts"?"Aufgedeckter Bildausschnitt":nameOf(card.id)):"Karte "+(i+1)}><span className="memory-flip-inner"><span className="memory-face memory-front" aria-hidden={!shown} style={types.length?{"--memory-type-color":getTypeColor(types[0]),"--memory-second-color":getTypeColor(types[1]||types[0])}:undefined}><TypeCorners types={types}/><div className={"party-picture "+(state.mode==="parts"?"part-"+card.part:"")}><img src={art(card.id)} alt={state.mode==="parts"?"Bildausschnitt":nameOf(card.id)}/></div>{state.mode!=="parts"&&<small>{nameOf(card.id)}</small>}</span><span className="memory-face memory-back" aria-hidden={shown}><span className="party-card-brand"><b>Pokémon</b><span className="party-ball"/><b>Pokémon</b></span></span></span></button>;})}</div></div><MemoryCollection state={state} player={1}/></div>
+ {room&&<p className="party-room compact-room">Raumcode: <strong>{room}</strong> · {state?.players?.length||0}/{state?.playerCount||2} Spieler</p>}
+ {state&&<>{waiting?<p>Warte auf weitere Spieler …</p>:!guess?<><div className="memory-turn-status" role="status"><strong>{memoryStatus(state)}</strong>{online&&<small>Du: {playerName(state,player)}</small>}</div>
+ <div className="memory-arena"><div className="memory-side-column left">{state.scores.map((_,i)=>i%2===0?<MemoryCollection key={i} state={state} player={i} pokemonTypes={pokemonTypes}/>:null)}</div><div className="memory-board-space"><div className="party-grid party-memory-grid" style={{"--board-cols":boardCols,"--board-rows":boardRows}}>{state.cards.map((card,i)=>{const matched=state.matched.includes(i);const shown=state.open.includes(i)||matched;const types=pokemonTypes[card.id]||[];return <button key={card.key} className={"party-card memory-flip "+(shown?"is-open":"")+(matched?" is-collected":"")} disabled={!active||state.phase!=="play"||shown} onClick={()=>change(s=>memoryMove(s,i,player))} aria-label={shown?(state.mode==="parts"?"Aufgedeckter Bildausschnitt":nameOf(card.id)):"Karte "+(i+1)}><span className="memory-flip-inner"><MemoryFront card={card} types={types} mode={state.mode} shown={shown}/><span className="memory-face memory-back" aria-hidden={shown}><span className="party-card-brand"><b>Pokémon</b><span className="party-ball"/><b>Pokémon</b></span></span></span></button>;})}</div></div><div className="memory-side-column right">{state.scores.map((_,i)=>i%2===1?<MemoryCollection key={i} state={state} player={i} pokemonTypes={pokemonTypes}/>:null)}</div></div>
  {state.phase==="miss"&&<div className="party-miss" role="status"><p>Keine passende Gruppe.</p><button className="party-primary" disabled={!active} onClick={()=>change(s=>clearMiss(s,player))}>Karten umdrehen & Spieler wechseln</button></div>}</>:<>
  {handoff?<div className="party-handoff"><h2>Gerät weitergeben</h2><p>Nur der nächste Spieler darf auf den Bildschirm schauen.</p><button onClick={()=>setHandoff(false)}>Bereit</button></div>:state.phase==="choose"?<><h2>{online?(state.ready[player]?"Warte auf Gegner":"Wähle dein geheimes Pokémon"):"Spieler "+(localSecrets.length+1)+": Wähle dein geheimes Pokémon"}</h2>{(!online||!state.ready[player])&&<div className="party-grid">{state.board.map(id=><button className="party-card" key={id} onClick={()=>choose(id)}><img src={art(id)} alt=""/><small>{nameOf(id)}</small></button>)}</div>}</>:state.phase==="finished"?<h2>Spieler {state.winner+1} gewinnt!</h2>:<>
  <h2>Spieler {state.turn+1} {state.phase==="ask"?"fragt":"wartet auf Antwort"}</h2>
