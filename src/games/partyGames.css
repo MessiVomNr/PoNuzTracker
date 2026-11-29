@@ -207,3 +207,27 @@ button.compact-game-link,button.compact-training-toggle{grid-template-columns:58
 .memory-won-group{min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;padding:2px;border-radius:6px;background:#253c594d;border:1px solid #557aa144;animation:party-award .3s ease-out;overflow:hidden}
 .memory-won-group img{width:100%;max-width:64px;min-width:0;min-height:0;height:100%;object-fit:contain;flex:1 1 0}
 @media(max-width:850px),(orientation:portrait){.memory-arena{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(42px,14%);gap:4px}.memory-arena .memory-board-space{grid-column:1/-1;grid-row:1}.memory-player-side{grid-row:2;padding:4px;gap:2px}.memory-side-groups{grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:2px}.memory-side-heading{font-size:.65rem}.memory-won-group{padding:0;border-radius:3px}}
+
+/* Named multiplayer Memory: full card fronts in the collections. */
+.party-name-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.party-name-fields label{display:grid;gap:6px;font-size:.85rem;font-weight:750;color:#cbd5e1;min-width:0}
+.memory-turn-status{display:flex;justify-content:center;align-items:center;gap:12px;flex:0 0 auto;padding:5px 8px;font-size:clamp(.8rem,1.5vw,1.15rem);color:#eaf2ff;text-align:center}
+.memory-turn-status small{font-size:.75rem;color:#a9bad1}
+.memory-side-column{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0}
+.memory-side-column .memory-player-side{flex:1 1 0}
+.memory-side-heading strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.memory-player-side.player-2 .memory-side-heading{color:#86d8a6}
+.memory-player-side.player-3 .memory-side-heading{color:#cfb2ff}
+.memory-player-side.player-2.current{border-color:#86d8a6}
+.memory-player-side.player-3.current{border-color:#cfb2ff}
+.memory-side-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:max-content;align-content:start;gap:6px;overflow-y:auto;overflow-x:hidden}
+.memory-won-group{display:flex;align-items:center;justify-content:center;gap:3px;padding:2px;border:0;background:transparent;overflow:visible}
+.memory-won-group:has(.memory-won-card:nth-child(2)){grid-column:1/-1}
+.memory-won-group .memory-won-card{position:relative;inset:auto;transform:none;backface-visibility:visible;flex:1 1 0;max-width:105px;min-width:0;aspect-ratio:4/5;display:flex;flex-direction:column;overflow:hidden;padding:3px;border-radius:7px}
+.memory-won-card .party-picture{width:90%;flex:1 1 0;height:auto;min-height:0;max-width:90%}
+.memory-won-group .memory-won-card .party-picture img{height:100%;width:100%;max-width:none;object-fit:contain}
+.memory-won-card small{flex:0 0 auto;font-weight:850;font-size:clamp(7px,.75vw,11px)}
+.memory-won-group .memory-won-card .memory-type-icon{position:absolute;width:18%;height:auto;aspect-ratio:1;object-fit:contain;z-index:2;max-width:23px}
+.memory-won-card .memory-type-icon.top{top:3px;left:3px}
+.memory-won-card .memory-type-icon.bottom{bottom:3px;right:3px}
+@media(max-width:850px),(orientation:portrait){.memory-arena{grid-template-rows:minmax(0,1fr) minmax(80px,23%)}.memory-side-column{grid-row:2;gap:3px}.memory-side-column.left{grid-column:1}.memory-side-column.right{grid-column:2}.memory-side-groups{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;align-items:stretch;gap:4px}.memory-won-group{flex:0 0 auto;height:100%;padding:0}.memory-won-group .memory-won-card{flex:none;height:100%;width:auto;max-width:none;aspect-ratio:4/5}.memory-won-card small{font-size:6px}.memory-side-heading{font-size:.65rem}.memory-side-column .memory-player-side{gap:2px}}
