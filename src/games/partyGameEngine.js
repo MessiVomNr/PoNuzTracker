@@ -28,7 +28,7 @@ export function makeMemory(gens,count,mode){
   if(groups.length<count)throw Error("Zu wenige passende Gruppen. Wähle mehr Generationen oder weniger Gruppen.");
   return shuffle(groups.slice(0,count).flatMap((ids,group)=>ids.map((id,part)=>({id,group,part,key:group+"-"+part}))));
 }
-export function initialMemory(cards,mode){return {cards,mode,turn:0,open:[],matched:[],owners:{},scores:[0,0],phase:"play"};}
+export function initialMemory(cards,mode,playerCount=2){return {cards,mode,turn:0,open:[],matched:[],owners:{},scores:Array(playerCount).fill(0),playerCount,phase:"play"};}
 export function memoryMove(state,index,player){
   if(state.phase!=="play"||state.turn!==player||!Number.isInteger(index)||!state.cards[index]||state.open.includes(index)||state.matched.includes(index))return state;
   const open=[...state.open,index], size=state.mode==="pair"?2:3;
@@ -40,4 +40,4 @@ export function memoryMove(state,index,player){
   }
   return {...state,open,phase:"miss"};
 }
-export function clearMiss(state,player){return state.phase==="miss"&&state.turn===player?{...state,open:[],turn:1-player,phase:"play"}:state;}
+export function clearMiss(state,player){return state.phase==="miss"&&state.turn===player?{...state,open:[],turn:(player+1)%state.scores.length,phase:"play"}:state;}
