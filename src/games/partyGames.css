@@ -231,3 +231,24 @@ button.compact-game-link,button.compact-training-toggle{grid-template-columns:58
 .memory-won-card .memory-type-icon.top{top:3px;left:3px}
 .memory-won-card .memory-type-icon.bottom{bottom:3px;right:3px}
 @media(max-width:850px),(orientation:portrait){.memory-arena{grid-template-rows:minmax(0,1fr) minmax(80px,23%)}.memory-side-column{grid-row:2;gap:3px}.memory-side-column.left{grid-column:1}.memory-side-column.right{grid-column:2}.memory-side-groups{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;align-items:stretch;gap:4px}.memory-won-group{flex:0 0 auto;height:100%;padding:0}.memory-won-group .memory-won-card{flex:none;height:100%;width:auto;max-width:none;aspect-ratio:4/5}.memory-won-card small{font-size:6px}.memory-side-heading{font-size:.65rem}.memory-side-column .memory-player-side{gap:2px}}
+
+/* Isolate Memory from the global mobile scrolling rules and Safari fixed layers. */
+html.memory-round-active,body.memory-round-active,body.memory-round-active #root{height:100%!important;min-height:0!important;overflow:hidden!important;overscroll-behavior:none!important}
+.games-page.memory-fit-page::before,.games-page.memory-fit-page::after{display:none!important;content:none!important}
+.games-page.memory-fit-page{height:100vh!important;height:100dvh!important;max-height:100vh!important;max-height:100dvh!important;min-height:0!important;overflow:hidden!important;padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))!important}
+.memory-fit-page .memory-board-space{container-type:normal}
+.memory-fit-page .party-memory-grid{--card-h:var(--measured-card-h,60px);--board-gap:var(--measured-gap,4px);flex:none}
+.party-page:not(.memory-fit-page){box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important}
+.party-page .party-panel,.party-setup,.party-setup-fields,.party-name-fields{box-sizing:border-box;max-width:100%;min-width:0}
+.party-page .party-panel .party-name-fields input,.party-page .party-panel .party-setup-fields>label>input{background:#17263b!important;border:1px solid #405575!important;color:#eaf2ff!important;border-radius:12px!important;min-height:46px;padding:10px 12px!important;box-sizing:border-box;width:100%;min-width:0;max-width:100%;-webkit-appearance:none;appearance:none}
+.party-page .party-panel .party-name-fields input:focus,.party-page .party-panel .party-setup-fields>label>input:focus{border-color:#83b4f5!important}
+@media(max-width:760px){
+.party-page .party-panel .party-name-fields input,.party-page .party-panel .party-setup-fields>label>input{font-size:16px!important}
+.party-name-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.party-page .party-compact-header{grid-template-columns:auto minmax(0,1fr) auto}
+.party-page .party-compact-header h1{overflow-wrap:anywhere}
+.party-page .party-setup-fields{grid-template-columns:minmax(0,1fr)}
+.memory-fit-page .party-panel{align-self:stretch}
+.memory-fit-page .memory-arena{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(64px,24%);width:100%;min-height:0}
+.memory-fit-page .memory-board-space{grid-column:1/-1;grid-row:1}
+}
