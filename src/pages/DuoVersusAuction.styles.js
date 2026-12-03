@@ -159,7 +159,7 @@ export const imgBtn = {
 export const pokeHeroWrap = {
   ...cardBase,
   position: "relative",
-  width: "min(320px, 100%)",
+  width: "min(360px, 100%)",
   maxWidth: "100%",
   aspectRatio: "1 / 1",
   height: "auto",
@@ -168,29 +168,36 @@ export const pokeHeroWrap = {
   overflow: "hidden",
   border: "1px solid rgba(137,155,184,0.3)",
   background:
-    "radial-gradient(circle at 50% 26%, rgba(96,165,250,0.18), transparent 35%), radial-gradient(circle at 50% 70%, rgba(148,163,184,0.12), transparent 42%), linear-gradient(180deg, rgba(13,24,42,0.9), rgba(5,11,21,0.9))",
+    "radial-gradient(ellipse at 50% 38%, rgba(96,165,250,0.23), transparent 58%), linear-gradient(155deg, #172b45, #0b1424 75%)",
   boxShadow:
     "inset 0 1px 0 rgba(255,255,255,0.045), 0 20px 48px rgba(0,0,0,0.5)",
 };
 
 export const pokeHeroBtn = {
   ...buttonBase,
-  padding: 0,
+  position: "absolute",
+  inset: "0 0 64px",
+  padding: "14px 18px 4px",
   border: "none",
   background: "transparent",
   cursor: "pointer",
   width: "100%",
-  height: "100%",
+  height: "auto",
   display: "grid",
   placeItems: "center",
+  minHeight: 0,
+  overflow: "hidden",
 };
 
 export const pokeHeroImg = {
   width: "100%",
   height: "100%",
   objectFit: "contain",
-  imageRendering: "pixelated",
-  filter: "drop-shadow(0 12px 22px rgba(0,0,0,0.65))",
+  imageRendering: "auto",
+  minHeight: 0,
+  minWidth: 0,
+  maxHeight: "100%",
+  filter: "drop-shadow(0 10px 12px rgba(0,0,0,0.35))",
 };
 
 export const pokeHeroOverlay = {
@@ -198,9 +205,9 @@ export const pokeHeroOverlay = {
   left: 0,
   right: 0,
   bottom: 0,
-  padding: "14px 14px 12px",
+  padding: "10px 14px 12px",
   background:
-    "linear-gradient(to top, rgba(0,0,0,0.88), rgba(0,0,0,0.28), rgba(0,0,0,0))",
+    "linear-gradient(to top, rgba(5,11,21,0.98), rgba(5,11,21,0.8), rgba(5,11,21,0))",
   color: "white",
   boxSizing: "border-box",
   minWidth: 0,
