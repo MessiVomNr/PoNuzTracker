@@ -28,6 +28,7 @@ import PokemonCompare from "./pages/PokemonCompare.jsx";
 import TeamCompare from "./pages/TeamCompare.jsx";
 import GamesHub from "./games/GamesHub";
 import PartyGames from "./games/PartyGames";
+import ExtraPartyGames, {EXTRA_GAMES} from "./games/ExtraPartyGames";
 import TypeTrainerMenu from "./games/TypeTrainerMenu";
 import TypeEffectivenessGame from "./games/TypeEffectivenessGame";
 import PokemonTypeGuessGame from "./games/PokemonTypeGuessGame";
@@ -84,6 +85,7 @@ function AppContent() {
         <Route path="/games" element={<GamesHub />} />
         <Route path="/games/guess-who" element={<PartyGames key="guess" kind="guess" />} />
         <Route path="/games/memory" element={<PartyGames key="memory" kind="memory" />} />
+        {Object.keys(EXTRA_GAMES).map(kind=><Route key={kind} path={"/games/"+kind} element={<ExtraPartyGames key={kind} kind={kind}/>}/>)}
         <Route path="/games/type-trainer" element={<TypeTrainerMenu />} />
         <Route path="/games/type-trainer/effectiveness" element={<TypeEffectivenessGame />} />
         <Route path="/games/type-trainer/pokemon-types" element={<PokemonTypeGuessGame />} />
