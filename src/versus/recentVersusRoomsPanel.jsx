@@ -123,7 +123,7 @@ export default function RecentVersusRoomsPanel({
                   <button
                     type="button"
                     className="pnt-button pnt-button-danger"
-                    onClick={() => onDeleteRoom?.(id)}
+                    onClick={() => onDeleteRoom?.(id,title)}
                     title="Löscht die Lobby aus Firestore"
                   >
                     Lobby löschen
