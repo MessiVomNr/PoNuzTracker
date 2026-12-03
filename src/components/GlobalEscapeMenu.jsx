@@ -2,27 +2,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { comboMatches, isTypingTarget, loadHotkeys } from "../utils/hotkeys";
+import {readAudioSettings,writeAudioSettings,subscribeAudioSettings} from "../utils/audioSettings";
 
 /* =========================================================
    AUDIO (global)
 ========================================================= */
-const AUDIO_KEYS = {
-  muted: "app_audio_muted_v1",
-  volume: "app_audio_volume_v1", // 0..1
-};
-
-function readAudioSettings() {
-  const muted = localStorage.getItem(AUDIO_KEYS.muted) === "1";
-  const vRaw = localStorage.getItem(AUDIO_KEYS.volume);
-  const volume = vRaw == null ? 0.6 : Math.max(0, Math.min(1, Number(vRaw)));
-  return { muted, volume };
-}
-
-function writeAudioSettings({ muted, volume }) {
-  localStorage.setItem(AUDIO_KEYS.muted, muted ? "1" : "0");
-  localStorage.setItem(AUDIO_KEYS.volume, String(volume));
-}
-
 function applyAudioToMediaEls({ muted, volume }) {
   try {
     document.querySelectorAll("audio,video").forEach((el) => {
@@ -246,14 +230,13 @@ export default function GlobalEscapeMenu() {
     window.__APP_AUDIO__ = audio;
 
     function onAudioChanged(e) {
-      const next = e?.detail;
-      if (!next) return;
+      const next = e;
       setAudio(next);
       applyAudioToMediaEls(next);
       window.__APP_AUDIO__ = next;
     }
 
-    window.addEventListener("appAudioSettingsChanged", onAudioChanged);
+    const unsubscribeAudio=subscribeAudioSettings(onAudioChanged);
 
     function onDraftCtxChanged() {
       setDraftCtx(readDraftCtx());
@@ -261,7 +244,7 @@ export default function GlobalEscapeMenu() {
     window.addEventListener("escDraftCtxChanged", onDraftCtxChanged);
 
     return () => {
-      window.removeEventListener("appAudioSettingsChanged", onAudioChanged);
+      unsubscribeAudio();
       window.removeEventListener("escDraftCtxChanged", onDraftCtxChanged);
     };
   }, []); // intentional
