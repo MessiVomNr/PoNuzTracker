@@ -808,10 +808,11 @@ function DarkPicker({ title, value, onChange, items, placeholder = "Ausw√§hlen‚Ä
   }, [q, items, search, maxVisible]);
 
   return (
-    <div ref={wrapRef} style={{ position: "relative" }}>
+    <div ref={wrapRef} className="tc-dark-picker" style={{ position: "relative", minWidth: 0 }}>
       {title ? <div style={{ opacity: 0.9, fontSize: 13, marginBottom: 6 }}>{title}</div> : null}
 
       <button
+        type="button" className="tc-picker-button" aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         style={{
           width: "100%",
@@ -840,11 +841,11 @@ function DarkPicker({ title, value, onChange, items, placeholder = "Ausw√§hlen‚Ä
             position: "absolute",
             left: 0,
             right: 0,
-            top: 44,
+            top: "calc(100% + 6px)",
             zIndex: 999999,
             borderRadius: 14,
             border: "1px solid rgba(255,255,255,0.14)",
-            background: "rgba(10,10,16,0.96)",
+            background: "#17263b",
             boxShadow: "0 24px 80px rgba(0,0,0,0.75)",
             overflow: "hidden",
           }}
@@ -857,7 +858,8 @@ function DarkPicker({ title, value, onChange, items, placeholder = "Ausw√§hlen‚Ä
                 placeholder="Suchen‚Ä¶"
                 style={{
                   width: "100%",
-                  background: "rgba(0,0,0,0.32)",
+                  background: "#101e33",
+                  boxSizing: "border-box",
                   border: "1px solid rgba(255,255,255,0.14)",
                   borderRadius: 12,
                   color: "#fff",
@@ -875,6 +877,7 @@ function DarkPicker({ title, value, onChange, items, placeholder = "Ausw√§hlen‚Ä
               filtered.map((it) => (
                 <button
                   key={String(it.value)}
+                  type="button" className={"tc-picker-option"+(String(it.value)===String(value)?" is-selected":"")}
                   onClick={() => {
                     onChange(it.value);
                     setOpen(false);
@@ -1202,7 +1205,7 @@ function MovePicker({
             zIndex: 9999999,
             borderRadius: 14,
             border: "1px solid rgba(255,255,255,0.14)",
-            background: "rgba(10,10,16,0.98)",
+            background: "#17263b",
             boxShadow: "0 28px 100px rgba(0,0,0,0.78)",
             overflow: "hidden",
           }}
@@ -2100,6 +2103,19 @@ export default function TeamCompare() {
         0 12px 24px rgba(0, 0, 0, 0.28) !important;
     }
 
+    .tc-header-row { flex-wrap: wrap; position: relative; z-index: 20; }
+    .tc-header-row > div:first-child { flex: 1 1 290px; min-width: 0; overflow-wrap: anywhere; }
+    .tc-header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+    .tc-gen-control { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 8px; width: 166px; flex: 0 0 166px; max-width: 100%; }
+    .tc-gen-control .trainer-gen-starter { width: 44px; height: 44px; }
+    .tc-gen-control .tc-picker-button { min-height: 42px; white-space: nowrap; }
+    .team-compare-page .tc-picker-button, .team-compare-page .tc-picker-clear, .team-compare-page .tc-icon-btn:not(.tc-icon-btn-danger) { background: #172b45 !important; border-color: #405c82 !important; box-sizing: border-box; min-width: 0; }
+    .team-compare-page .tc-picker-button:hover, .team-compare-page .tc-picker-option:hover, .team-compare-page .tc-icon-btn:not(.tc-icon-btn-danger):hover { background: #29476d !important; border-color: #83b4f5 !important; }
+    .team-compare-page .tc-picker-option.is-selected { background: #315a91 !important; }
+    .team-compare-page .tc-picker-option { min-width: 0; }
+    .team-compare-page .tc-soft-card { background: linear-gradient(160deg,#172b45,#101e33) !important; border-color: #405575 !important; }
+    .team-compare-page .tc-team-slot { min-width: 0; box-sizing: border-box; }
+    .team-compare-page .tc-team-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,178px),1fr)) !important; }
     @media (max-width: 760px) {
       .team-compare-page {
         min-height: 100dvh !important;
@@ -2108,12 +2124,15 @@ export default function TeamCompare() {
         overflow-y: auto !important;
       }
 
+      .tc-header-actions { width: 100%; justify-content: flex-start; }
+      .tc-header-actions > button { flex: 1 1 auto; }
+      .tc-gen-control { flex: 0 0 152px; width: 152px; }
       .tc-shell {
         width: min(100%, calc(100vw - 16px)) !important;
         padding: 10px 0 28px !important;
       }
 
-      .tc-team-grid {
+      .team-compare-page .tc-team-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
         gap: 8px !important;
       }
@@ -2151,7 +2170,7 @@ export default function TeamCompare() {
     }
 
     @media (max-width: 390px) {
-      .tc-team-grid {
+      .team-compare-page .tc-team-grid {
         grid-template-columns: 1fr !important;
       }
 
@@ -2555,7 +2574,7 @@ export default function TeamCompare() {
         <style>{HIDE_SCROLL_CSS}</style>
 
         <div className="tc-shell" style={shell}>
-          <div style={headerRow}>
+          <div className="tc-header-row" style={headerRow}>
             <div>
               <div style={{ fontSize: 22, fontWeight: 1100, letterSpacing: 0.2 }}>Team Compare</div>
               <div style={{ opacity: 0.78, fontSize: 13, marginTop: 4 }}>
@@ -2563,12 +2582,10 @@ export default function TeamCompare() {
               </div>
             </div>
 
-            <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
-              <div style={{ width: 140 }}>
-                <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+            <div className="tc-header-actions">
+              <div className="tc-gen-control">
                   <GenerationStarter gen={gen} />
                   <DarkPicker title={null} value={gen} onChange={(v) => setGen(clamp(Number(v), 1, 9))} items={genItems} search={false} />
-                </div>
               </div>
 
               <button style={btn} onClick={() => navigate(location.state?.from || -1)}>
@@ -2659,7 +2676,7 @@ export default function TeamCompare() {
                     : greenGlow
                     ? "1px solid rgba(90,255,170,0.55)"
                     : "1px solid rgba(255,255,255,0.12)",
-                  background: active ? "rgba(120,170,255,0.14)" : greenGlow ? "rgba(90,255,170,0.10)" : "rgba(255,255,255,0.06)",
+                  background: active ? "#24436b" : greenGlow ? "rgba(90,255,170,0.10)" : "#172b45",
                   color: "#fff",
                   cursor: "pointer",
                   display: "grid",
@@ -2671,12 +2688,12 @@ export default function TeamCompare() {
                 };
 
                 return (
-                  <button key={s.id} style={chip} onClick={() => setActiveSlot(idx)}>
+                  <button className="tc-team-slot" key={s.id} style={chip} onClick={() => setActiveSlot(idx)}>
                     <div style={{ fontWeight: 1200, fontSize: 13, lineHeight: 1.1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {name}
                     </div>
 
-                    <div style={{ display: "grid", gridTemplateColumns: "44px 1fr auto", gap: 10, alignItems: "center" }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "44px minmax(0,1fr) auto", gap: 6, alignItems: "center" }}>
                       <div
                         style={{
                           width: 44,
