@@ -4,6 +4,7 @@ import "./guessStyles.css";
 import controllerIcon from "../assets/Controller.png";
 import {art} from "./partyGameEngine";
 import "./partyGames.css";
+import {EXTRA_GAMES} from "./ExtraPartyGames";
 
 const groups=[
  {title:"Duellspiele",items:[["guess-who","Wer ist es?","Geheimes Pokémon erraten","?"],["memory","Memory","Paare und Dreiergruppen finden","▦"]]},
@@ -22,11 +23,12 @@ function GameIcon({kind}){
  return <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round"><path d="M24 12C17 7 10 7 4 10v29c7-3 13-2 20 3 7-5 13-6 20-3V10c-6-3-13-3-20 2Zm0 0v30M10 17h8m-8 7h8m12-7h8m-8 7h8"/></svg>;
 }
 export default function GamesHub(){
- const nav=useNavigate(),[training,setTraining]=useState(false);
+ const nav=useNavigate(),[training,setTraining]=useState(false),[party,setParty]=useState(false);
  const card=([path,title,description])=><button key={path} className="compact-game-link" onClick={()=>nav("/games/"+path)}><span className="compact-game-icon" aria-hidden="true"><GameIcon kind={path}/></span><span><strong>{title}</strong><small>{description}</small></span><span aria-hidden="true" className="compact-chevron">›</span></button>;
  return <main className="games-page games-hub-page"><section className="games-hub-panel compact-hub">
  <div className="compact-hub-header"><button className="compact-back" aria-label="Zurück zur Startseite" onClick={()=>nav("/")}><span aria-hidden="true">←</span> Zurück</button><h1>Pokémon Games</h1></div>
  {groups.slice(0,2).map(g=><section className="compact-game-section" key={g.title}><h2>{g.title}</h2><div className="compact-game-grid">{g.items.map(card)}</div></section>)}
+ <section className="compact-game-section"><button className="compact-training-toggle" aria-expanded={party} onClick={()=>setParty(v=>!v)}><span className="compact-game-icon" aria-hidden="true"><img src={controllerIcon} alt=""/></span><span><strong>Party- & Strategiespiele</strong><small>6 neue Spiele · lokal</small></span><span aria-hidden="true">{party?"−":"+"}</span></button>{party&&<div className="compact-game-grid compact-training-grid">{Object.entries(EXTRA_GAMES).map(([id,[title,description]])=>card([id,title,description]))}</div>}</section>
  <section className="compact-game-section"><button className="compact-training-toggle" aria-expanded={training} onClick={()=>setTraining(v=>!v)}><span className="compact-game-icon" aria-hidden="true"><GameIcon kind="training"/></span><span><strong>Wissenstrainer</strong><small>Typen, Pokémon-Wissen und Nuzlocke-Test</small></span><span aria-hidden="true">{training?"−":"+"}</span></button>{training&&<div className="compact-game-grid compact-training-grid">{groups[2].items.map(card)}</div>}</section>
  </section></main>;
 }
