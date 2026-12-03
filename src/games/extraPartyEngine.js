@@ -4,9 +4,9 @@ export function validClaim(previous,claim,resetMax=400){
  return Number.isInteger(claim)&&claim>=100&&claim<=800&&(previous==null||previous>=600?claim<resetMax:claim>previous);
 }
 export function bluffPlay(s,index,claim){
- if(s.phase!=="play"||!s.hands[s.turn]?.[index]||!validClaim(s.last?.claim??null,claim,s.resetMax))return s;
+ if(s.phase!=="play"||(s.last&&s.hands[s.last.player].length===0)||!s.hands[s.turn]?.[index]||!validClaim(s.last?.claim??null,claim,s.resetMax))return s;
  const hands=s.hands.map(h=>[...h]),card=hands[s.turn].splice(index,1)[0];
- return {...s,hands,last:{player:s.turn,card,claim},turn:nextPlayer(s.turn,hands.length)};
+ return {...s,hands,last:{player:s.turn,card,claim},notice:"",turn:nextPlayer(s.turn,hands.length)};
 }
 export function bluffResolve(s,challenge){
  if(!s.last||s.phase!=="play")return s;
