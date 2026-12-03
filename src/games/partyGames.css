@@ -267,3 +267,30 @@ html.memory-round-active,body.memory-round-active,body.memory-round-active #root
 .guess-round-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px auto 0;max-width:440px}
 .guess-result p:empty{display:none}
 @media(max-width:480px){.guess-round-actions{grid-template-columns:1fr}.guess-lobby-players>div{padding:10px}.party-room-copy{font-size:.75rem}}
+
+/* Memory finale — a dedicated result screen instead of an empty game board. */
+.memory-results-page.games-page{display:flex;align-items:center;justify-content:center;min-height:100vh;min-height:100dvh;padding:clamp(10px,2vw,24px)!important}
+.memory-results-page .party-panel{width:min(920px,100%);height:auto;min-height:0;max-height:none;overflow:visible;margin:auto;background:#101b2b;border-radius:20px}
+.memory-results{width:min(680px,100%);margin:0 auto;display:grid;gap:clamp(12px,2vh,22px);animation:memory-result-enter .4s ease-out}
+.memory-result-hero{text-align:center;display:grid;justify-items:center;gap:8px;padding:clamp(14px,3vh,32px) 12px;border-radius:16px;border:1px solid #d5ab513b;background:radial-gradient(ellipse at 50% 20%,#b5903830,transparent 70%),#121f31}
+.memory-result-trophy{width:clamp(62px,11vh,96px);aspect-ratio:1;display:grid;place-items:center;color:#f4d17c;filter:drop-shadow(0 5px 16px #e6bd5544)}
+.memory-result-trophy svg{width:90%;height:90%}
+.memory-result-kicker{font-size:.77rem;letter-spacing:.13em;text-transform:uppercase;font-weight:850;color:#c7af7e;margin:0}
+.party-panel .memory-result-hero h2{font-size:clamp(1.7rem,4vw,3rem);line-height:1.15;color:#f5d477;margin:0;overflow-wrap:anywhere;max-width:100%}
+.memory-result-tied{margin:0;color:#eaf2ff;font-weight:700;overflow-wrap:anywhere;max-width:100%}
+.memory-result-total{font-weight:950;font-size:clamp(2.5rem,6vw,4rem);line-height:1;color:#f8fafc;font-variant-numeric:tabular-nums}
+.memory-result-total span{display:block;font-size:.85rem;font-weight:700;color:#b8c6db;margin-top:8px}
+.memory-result-ranking{display:grid;gap:8px}
+.party-panel .memory-result-ranking h3{margin:0 0 3px;font-size:.95rem;color:#cbd5e1}
+.memory-result-row{--player-color:#93c5fd;display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:12px;padding:11px 14px;border:1px solid #334760;border-radius:10px;background:#17263b}
+.memory-result-row.player-1{--player-color:#e6c780}.memory-result-row.player-2{--player-color:#86d8a6}.memory-result-row.player-3{--player-color:#cfb2ff}
+.memory-result-row.winner{border-color:#d5ab51;background:#302a22}
+.memory-result-rank{color:#a9bad1;font-size:1.2rem;font-weight:900}.memory-result-row.winner .memory-result-rank{color:#f5d477}
+.memory-result-player{min-width:0;display:grid;gap:6px}.memory-result-player strong{overflow-wrap:anywhere;color:var(--player-color)}.memory-result-player small{color:#b4c3d6;font-weight:500}
+.memory-result-track{height:5px;border-radius:6px;overflow:hidden;background:#0b1525}.memory-result-track span{height:100%;display:block;border-radius:6px;background:var(--player-color)}
+.memory-result-row>b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.memory-result-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}.memory-result-actions button{min-height:48px}.memory-result-actions button:disabled{opacity:.6}
+.memory-result-note,.memory-result-votes{text-align:center;font-size:.82rem;color:#a9bad1;margin:0;overflow-wrap:anywhere}.memory-result-votes{color:#93c5fd;font-weight:700}
+@keyframes memory-result-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:520px){.memory-results-page .party-panel{padding:12px!important}.memory-result-actions{grid-template-columns:1fr}.memory-result-row{padding:8px 10px;gap:8px}.memory-result-hero{padding:16px 8px}.memory-result-trophy{width:64px}}
+@media(prefers-reduced-motion:reduce){.memory-results{animation:none}}
