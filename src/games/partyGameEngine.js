@@ -56,3 +56,24 @@ export function voteGuessRematch(state,player){
   rematch[player]=true;
   return rematch.every(Boolean)?newGuessRound(state):{...state,rematch};
 }
+
+export function rankMemoryPlayers(state){
+  const ranked=state.scores.map((score,player)=>({score,player})).sort((a,b)=>b.score-a.score||a.player-b.player);
+  return ranked.map((row,i)=>({...row,rank:ranked.findIndex(r=>r.score===row.score)+1}));
+}
+export function newMemoryRound(state){
+  if(state.phase!=="finished")return state;
+  // Old rooms did not persist the generation filter. Preserve their original deck instead of guessing it.
+  const cards=Array.isArray(state.gens)&&state.gens.length
+    ?makeMemory(state.gens,state.cards.length/(state.mode==="pair"?2:3),state.mode)
+    :shuffle(state.cards);
+  const playerCount=state.scores.length;
+  return {...state,...initialMemory(cards,state.mode,playerCount),round:(state.round||0)+1,rematch:Array(playerCount).fill(false)};
+}
+export function voteMemoryRematch(state,player){
+  if(state.phase!=="finished"||!Number.isInteger(player)||player<0||player>=state.scores.length)return state;
+  const rematch=state.scores.map((_,i)=>!!state.rematch?.[i]);
+  if(rematch[player])return state;
+  rematch[player]=true;
+  return rematch.every(Boolean)?newMemoryRound(state):{...state,rematch};
+}
