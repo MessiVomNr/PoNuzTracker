@@ -3,7 +3,7 @@ import {useNavigate} from "react-router-dom";
 import {doc,onSnapshot,runTransaction} from "firebase/firestore";
 import {db,ensureAnonAuth} from "../firebase";
 import {GenerationFilter} from "./GenerationFilter";
-import {GENS,nameOf,art,makeBoard,makeMemory,initialMemory,memoryMove,clearMiss,guessName,newGuessRound,guessLobby,voteGuessRematch} from "./partyGameEngine";
+import {GENS,nameOf,art,makeBoard,makeMemory,initialMemory,memoryMove,clearMiss,guessName,newGuessRound,guessLobby,voteGuessRematch,rankMemoryPlayers,newMemoryRound,voteMemoryRematch} from "./partyGameEngine";
 import Select from "react-select";
 import {loadTrainerPokemon} from "./trainerPokemonApi";
 import {getTypeColor,getTypeLabel} from "./typeTrainerData";
@@ -36,6 +36,26 @@ function memoryStatus(state){
  const best=Math.max(...state.scores), winners=state.scores.map((score,i)=>score===best?playerName(state,i):null).filter(Boolean);
  return winners.length===1?winners[0]+" gewinnt!":"Unentschieden: "+winners.join(", ");
 }
+function MemoryResults({state,online,player,onRematch,onExit}){
+ const ranking=rankMemoryPlayers(state),winners=ranking.filter(row=>row.rank===1),best=ranking[0].score;
+ const votes=ranking.filter(row=>state.rematch?.[row.player]).length;
+ const voted=online&&!!state.rematch?.[player];
+ return <section className="memory-results" aria-label="Memory-Ergebnis">
+ <div className="memory-result-hero">
+ <div className="memory-result-trophy" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 8h24v15c0 12-5 18-12 18s-12-6-12-18V8ZM20 13H9v8c0 8 5 12 13 12M44 13h11v8c0 8-5 12-13 12M32 41v11M21 57h22M25 52h14l4 5H21l4-5Z"/><path d="m32 14 2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8Z" fill="currentColor" stroke="none"/></svg></div>
+ <p className="memory-result-kicker">Runde beendet</p>
+ <h2>{winners.length===1?playerName(state,winners[0].player)+" gewinnt!":"Unentschieden!"}</h2>
+ {winners.length>1&&<p className="memory-result-tied">{winners.map(r=>playerName(state,r.player)).join(" & ")}</p>}
+ <div className="memory-result-total">{best}<span>{best===1?"Punkt":"Punkte"}</span></div>
+ </div>
+ <div className="memory-result-ranking"><h3>Endstand</h3>{ranking.map(row=><div key={row.player} className={"memory-result-row player-"+row.player+(row.rank===1?" winner":"")}>
+ <span className="memory-result-rank">{row.rank}.</span><div className="memory-result-player"><strong>{playerName(state,row.player)}{online&&row.player===player&&<small> · Du</small>}</strong><div className="memory-result-track"><span style={{width:(best?row.score/best*100:0)+"%"}}/></div></div><b>{row.score} Pkt.</b>
+ </div>)}</div>
+ <div className="memory-result-actions"><button type="button" className="party-primary" disabled={online&&(voted||player<0||player==null)} onClick={onRematch}>{voted?"Revanche angefragt":"Revanche"}</button><button type="button" onClick={onExit}>{online?"Raum verlassen":"Zurück zu den Einstellungen"}</button></div>
+ {online&&<p className="memory-result-votes" role="status">{votes} / {ranking.length} bereit für die Revanche{voted?" · Warte auf Mitspieler":""}</p>}
+ <p className="memory-result-note">Neue Runde mit denselben Einstellungen und zurückgesetzten Punkten.</p>
+ </section>;
+}
 const GRIDS=[[4,3],[4,4],[5,4],[6,4],[6,5],[6,6],[7,6],[8,6]];
 const gridsFor=mode=>GRIDS.filter(([x,y])=>(x*y)%(mode==="pair"?2:3)===0);
 export default function PartyGames({kind}){
@@ -60,7 +80,7 @@ export default function PartyGames({kind}){
   }
   const [columns,rows]=layout.split("x").map(Number);
   if(!gridsFor(mode).some(([x,y])=>x===columns&&y===rows))throw Error("Ungültiges Spielfeld.");
-  return {kind,columns,rows,...initialMemory(makeMemory(gens,columns*rows/(mode==="pair"?2:3),mode),mode,playerCount),playerNames:Array.from({length:playerCount},(_,i)=>online?(i===0?playerNames[0].trim()||"Spieler 1":"Spieler "+(i+1)):(playerNames[i].trim()||"Spieler "+(i+1)))};
+  return {kind,columns,rows,gens:[...gens],round:1,...initialMemory(makeMemory(gens,columns*rows/(mode==="pair"?2:3),mode),mode,playerCount),playerNames:Array.from({length:playerCount},(_,i)=>online?(i===0?playerNames[0].trim()||"Spieler 1":"Spieler "+(i+1)):(playerNames[i].trim()||"Spieler "+(i+1)))};
  }
  async function start(join=false){
   setError("");setBusy(true);
@@ -84,7 +104,7 @@ export default function PartyGames({kind}){
   try{
    if(!online){setState(s=>fn(s));return;}
    const ref=doc(db,"partyGameRooms",room);
-   await runTransaction(db,async tx=>{const snap=await tx.get(ref);if(!snap.exists())throw Error("Raum gelöscht.");const s=snap.data();if(s.players.length!==(s.playerCount||2)||!s.players.includes(uid))return;if(guess&&(s.round||0)!==(state?.round||0))return;const next=fn(s);if(next!==s)tx.set(ref,next);});
+   await runTransaction(db,async tx=>{const snap=await tx.get(ref);if(!snap.exists())throw Error("Raum gelöscht.");const s=snap.data();if(s.players.length!==(s.playerCount||2)||!s.players.includes(uid))return;if((s.round||0)!==(state?.round||0))return;const next=fn(s);if(next!==s)tx.set(ref,next);});
   }catch(e){setError(e.message);}
  }
  function reset(){setCopied(false);setRoom("");setState(null);setReveal(false);setPick(null);setQuestion("");setLocalHidden([[],[]]);setSecret(null);setHidden([]);setLocalSecrets([]);setHandoff(false);setError("");}
@@ -140,7 +160,8 @@ export default function PartyGames({kind}){
  const excluded=online?hidden:localHidden[player]||[];
  const own=online?secret:localSecrets[state?.phase==="answer"?1-state.turn:state?.turn];
  const waiting=online&&state?.players?.length!==(state?.playerCount||2);
- const memoryPlaying=!guess&&!!state&&!waiting;
+ const memoryFinished=!guess&&state?.phase==="finished"&&!waiting;
+ const memoryPlaying=!guess&&!!state&&!waiting&&!memoryFinished;
  const boardRef=useRef(null);
  const [boardSize,setBoardSize]=useState({width:0,height:0});
  const [pokemonTypes,setPokemonTypes]=useState({});
@@ -169,7 +190,7 @@ export default function PartyGames({kind}){
  },[memoryPlaying]);
  const boardGap=landscape?7:4;
  const cardHeight=Math.max(0,Math.min((boardSize.height-(boardRows-1)*boardGap)/boardRows,(boardSize.width-(boardCols-1)*boardGap)/boardCols*1.25));
- return <main className={"games-page party-page"+(state&&!waiting&&!inGuessLobby?" party-playing":"")+(memoryPlaying?" memory-fit-page":"")}><section className="party-panel">
+ return <main className={"games-page party-page"+(state&&!waiting&&!inGuessLobby?" party-playing":"")+(memoryPlaying?" memory-fit-page":"")+(memoryFinished?" memory-results-page":"")}><section className="party-panel">
  <header className="party-compact-header"><button className="compact-back" onClick={()=>{if(guess&&state?.phase==="finished"){backToGuessLobby();}else if(state||room){reset();}else nav("/games");}} aria-label={guess&&state?.phase==="finished"?"Zurück zur Lobby":state||room?"Zurück zu den Einstellungen":"Zurück zu den Spielen"}><span aria-hidden="true">←</span> Zurück</button><h1>{guess?"Wer ist es?":"Pokémon Memory"}</h1></header>
  {error&&<p role="alert" className="party-error">{error}</p>}
  {!state&&!room&&<div className="party-setup">
@@ -193,7 +214,7 @@ export default function PartyGames({kind}){
  <details className="party-gen-settings"><summary>Generationen · {gens.length===9?"Alle":gens.length?gens.join(", "):"Keine"}</summary><GenerationFilter generations={gens} onToggle={g=>setGens(a=>a.includes(g)?a.filter(x=>x!==g):[...a,g])} onOnly={g=>setGens([g])} onAll={()=>setGens(GENS)} onClear={()=>setGens([])}/></details>
  <button className="party-primary party-start" disabled={waiting||!gens.length} onClick={startGuessFromLobby}>{waiting?"Warte auf Mitspieler …":"Neue Runde starten"}</button></>:<p>Warte, bis {playerName(state,0)} die nächste Runde startet.</p>}
  <button type="button" onClick={reset}>Lobby verlassen</button>
- </div>:waiting?<p>Warte auf weitere Spieler …</p>:!guess?<><div className="memory-turn-status" role="status"><strong>{memoryStatus(state)}</strong>{online&&<small>Du: {playerName(state,player)}</small>}</div>
+ </div>:waiting?<p>Warte auf weitere Spieler …</p>:memoryFinished?<MemoryResults state={state} online={online} player={player} onRematch={()=>{if(online){change(s=>voteMemoryRematch(s,player));}else{try{setState(newMemoryRound(state));setError("");}catch(e){setError(e.message);}}}} onExit={reset}/>:!guess?<><div className="memory-turn-status" role="status"><strong>{memoryStatus(state)}</strong>{online&&<small>Du: {playerName(state,player)}</small>}</div>
  <div className="memory-arena"><div className="memory-side-column left">{state.scores.map((_,i)=>i%2===0?<MemoryCollection key={i} state={state} player={i} pokemonTypes={pokemonTypes}/>:null)}</div><div className="memory-board-space" ref={boardRef}><div className="party-grid party-memory-grid" style={{"--board-cols":boardCols,"--board-rows":boardRows,"--measured-card-h":cardHeight>0?cardHeight+"px":"60px","--measured-gap":boardGap+"px"}}>{state.cards.map((card,i)=>{const matched=state.matched.includes(i);const shown=state.open.includes(i)||matched;const types=pokemonTypes[card.id]||[];return <button key={card.key} className={"party-card memory-flip "+(shown?"is-open":"")+(matched?" is-collected":"")} disabled={!active||state.phase!=="play"||shown} onClick={()=>change(s=>memoryMove(s,i,player))} aria-label={shown?(state.mode==="parts"?"Aufgedeckter Bildausschnitt":nameOf(card.id)):"Karte "+(i+1)}><span className="memory-flip-inner"><MemoryFront card={card} types={types} mode={state.mode} shown={shown}/><span className="memory-face memory-back" aria-hidden={shown}><span className="party-card-brand"><b>Pokémon</b><span className="party-ball"/><b>Pokémon</b></span></span></span></button>;})}</div></div><div className="memory-side-column right">{state.scores.map((_,i)=>i%2===1?<MemoryCollection key={i} state={state} player={i} pokemonTypes={pokemonTypes}/>:null)}</div></div>
  {state.phase==="miss"&&<div className="party-miss" role="status"><p>Keine passende Gruppe.</p><button className="party-primary" disabled={!active} onClick={()=>change(s=>clearMiss(s,player))}>Karten umdrehen & Spieler wechseln</button></div>}</>:<>
  {state.phase==="finished"?<div className="party-handoff guess-result"><h2>{playerName(state,state.winner)} gewinnt!</h2><div className="guess-round-actions"><button className="party-primary" disabled={online&&!!state.rematch?.[player]} onClick={rematch}>{online&&state.rematch?.[player]?"Warte auf Zustimmung …":"Revanche"}</button><button onClick={backToGuessLobby}>Zurück zur Lobby</button></div>{online&&<p role="status">{state.rematch?.[1-player]?"Dein Gegner möchte eine Revanche.":state.rematch?.[player]?"Revanche angefragt.":""}</p>}</div>:handoff?<div className="party-handoff"><h2>Gerät weitergeben</h2><p>{playerName(state,state.phase==="choose"?localSecrets.length:state.phase==="answer"?1-state.turn:state.turn)} ist als Nächstes dran.</p><button onClick={()=>setHandoff(false)}>Bereit</button></div>:state.phase==="choose"?<><h2>{online?(state.ready[player]?"Warte auf Gegner":"Wähle dein geheimes Pokémon"):playerName(state,localSecrets.length)+": Wähle dein geheimes Pokémon"}</h2>{(!online||!state.ready[player])&&<div className="party-grid">{state.board.map(id=><button className="party-card" key={id} onClick={()=>choose(id)}><img src={art(id)} alt=""/><small>{nameOf(id)}</small></button>)}</div>}</>:<>
