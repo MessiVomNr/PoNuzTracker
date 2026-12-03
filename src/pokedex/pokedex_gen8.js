@@ -88,4 +88,11 @@ export const pokedexGen8 = {
   "pokedex896": "Polaross",
   "pokedex897": "Phantoross",
   "pokedex898": "Coronospa",
+  "pokedex899": "Damythir",
+  "pokedex900": "Axantor",
+  "pokedex901": "Ursaluna",
+  "pokedex902": "Salmagnis",
+  "pokedex903": "Snieboss",
+  "pokedex904": "Myriador",
+  "pokedex905": "Cupidos",
 };
