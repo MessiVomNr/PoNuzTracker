@@ -24,20 +24,25 @@ export function rankDraftGoal(goal,teamIds,teams,data){
 export async function loadDraftGoalData(keys){
  const out={};for(let i=0;i<keys.length;i+=8){await Promise.all(keys.slice(i,i+8).map(async k=>{try{out[k]=await loadDraftBaseStats(k);}catch{out[k]=null;}}));}return out;
 }
-const speciesCache=new Map(),chainCache=new Map();
-async function cachedJson(cache,url){
- if(!cache.has(url))cache.set(url,(async()=>{const r=await fetch(url);if(!r.ok)throw Error("Entwicklungsdaten konnten nicht geladen werden.");return r.json();})());
- try{return await cache.get(url);}catch(e){cache.delete(url);throw e;}
+let speciesPromise=null;
+export function parseEvolutionParents(csv){
+ const [header,...lines]=csv.trim().split(/\r?\n/),cols=header.split(",");
+ const idIndex=cols.indexOf("id"),parentIndex=cols.indexOf("evolves_from_species_id");
+ if(idIndex<0||parentIndex<0)throw Error("Ungültige Entwicklungsdaten.");
+ const parents={};
+ for(const line of lines){const fields=line.split(","),id=Number(fields[idIndex]);if(Number.isInteger(id)&&id>0)parents[id]=Number(fields[parentIndex])||0;}
+ if(!parents[1]&&parents[1]!==0)throw Error("Unvollständige Entwicklungsdaten.");
+ return parents;
 }
-export function finalInChain(chain,id,cap){
- const find=node=>{if(Number(node?.species?.url?.match(/\/(\d+)\/?$/)?.[1])===id)return node;for(const child of node?.evolves_to||[]){const result=find(child);if(result)return result;}return null;};
- const node=find(chain);
- if(!node)throw Error("Pokémon fehlt in der Entwicklungskette.");
- return !(node.evolves_to||[]).some(child=>Number(child.species?.url?.match(/\/(\d+)\/?$/)?.[1])<=cap);
+export function finalFormsFromParents(pool,cap,isMega,parents){
+ const evolving=new Set(Object.entries(parents).filter(([id,parent])=>Number(id)<=cap&&parent>0).map(([,parent])=>parent));
+ return pool.filter(x=>{if(isMega(x))return true;const id=Number(x);if(!(id in parents))throw Error("Entwicklungsdaten fehlen für #"+id);return !evolving.has(id);});
 }
 export async function filterFinalForms(pool,cap,isMega){
- const result=[];for(let i=0;i<pool.length;i+=12){
- const flags=await Promise.all(pool.slice(i,i+12).map(async x=>{if(isMega(x))return true;const id=Number(x);const species=await cachedJson(speciesCache,"https://pokeapi.co/api/v2/pokemon-species/"+id);const data=await cachedJson(chainCache,species.evolution_chain.url);return finalInChain(data.chain,id,cap);}));
- pool.slice(i,i+12).forEach((x,j)=>{if(flags[j])result.push(x);});
- }return result;
+ if(!speciesPromise)speciesPromise=(async()=>{
+  const r=await fetch("https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/pokemon_species.csv");
+  if(!r.ok)throw Error("Entwicklungsdaten konnten nicht geladen werden.");
+  return parseEvolutionParents(await r.text());
+ })();
+ try{return finalFormsFromParents(pool,cap,isMega,await speciesPromise);}catch(e){speciesPromise=null;throw e;}
 }
