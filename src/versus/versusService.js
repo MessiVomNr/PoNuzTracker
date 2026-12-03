@@ -125,6 +125,7 @@ export async function createRoom(playerOrName) {
   const data = {
     createdByUid: auth.currentUser.uid,
     id: rid,
+    title: String(typeof playerOrName==="object"?playerOrName?.title||"":"").trim().slice(0,60),
     status: "lobby",
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -439,4 +440,9 @@ export async function transferHost(roomId, myPlayerId, targetPlayerId) {
     tx.update(ref, { hostPlayerId: newHostId, updatedAt: serverTimestamp() });
     return { ok: true, hostPlayerId: newHostId };
   });
+}
+
+export async function renameRoom(roomId,playerId,title){
+ const ref=roomRef(roomId);ensureAuthUid();
+ await runTransaction(db,async tx=>{const snap=await tx.get(ref);if(!snap.exists()||snap.data().hostPlayerId!==playerId)throw Error("Nur der Host darf die Lobby umbenennen.");tx.update(ref,{title:String(title||"").trim().slice(0,60),updatedAt:serverTimestamp()});});
 }
