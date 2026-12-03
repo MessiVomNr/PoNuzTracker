@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {readAudioSettings,publishAudioSettings,subscribeAudioSettings} from "../utils/audioSettings";
 import DraftChat from "../components/DraftChat";
+import {isBstDraft,bstPokemonKey,loadDraftBaseStats,loadTeamBsts,rankBstTeams} from "../versus/draftBst";
 import { useNavigate, useParams } from "react-router-dom";
 import { subscribeRoom, transferHost, heartbeat, getStoredPlayerId  } from "../versus/versusService"; // System A: versusRooms
 import { db } from "../firebase";
@@ -552,6 +553,7 @@ const DEFAULT_HOST_SETTINGS = {
 
   // Auktionsart
   auctionMode: AUCTION_MODES.CLASSIC,
+  winCondition: "classic",
   blindMultiCount: 3,
   blindMultiLoserCompensation: false,
 
@@ -1387,6 +1389,18 @@ useEffect(() => {
     bannedDexIds: [],
   };
 
+  const bstMode=isBstDraft(settings);
+  const resultKeys=JSON.stringify(phase==="results"&&bstMode?[...new Set(Object.values(draft.teams||{}).flatMap(team=>(team||[]).map(bstPokemonKey)))].sort():[]);
+  const [bstResult,setBstResult]=useState(null),[bstRetry,setBstRetry]=useState(0);
+  useEffect(()=>{
+    if(phase!=="results"||!bstMode)return;
+    let alive=true;
+    setBstResult(null);
+    loadTeamBsts(JSON.parse(resultKeys)).then(totals=>{if(alive)setBstResult({key:resultKeys,totals});});
+    return()=>{alive=false;};
+  },[phase,bstMode,resultKeys,bstRetry]);
+  const resultTotals=bstResult?.key===resultKeys?bstResult.totals:null;
+  const bstRanking=rankBstTeams(draft.teamIds||[],draft.teams,resultTotals||{});
   const auctionMode = getAuctionMode(settings);
   const isBlindMode = isBlindAuctionMode(settings);
   const isBlindSingleMode = auctionMode === AUCTION_MODES.BLIND_SINGLE;
@@ -1670,55 +1684,14 @@ const teamIds = useMemo(() => {
     };
   }, [displayPokemon?.dexId]);
 
-  // ✅ NEW: Current Pokemon base stats (PokeAPI)
-  useEffect(() => {
-    let alive = true;
-
-    (async () => {
-      const dexId = Number(displayPokemon?.dexId || 0);
-      if (!dexId) {
-        setCurStats(null);
-        return;
-      }
-
-      if (statsCache[dexId]) {
-        if (alive) setCurStats(statsCache[dexId]);
-        return;
-      }
-
-      try {
-        const res = await fetch(`https://pokeapi.co/api/v2/pokemon/${dexId}`);
-        if (!res.ok) throw new Error("stats fetch failed");
-        const data = await res.json();
-
-        const map = {};
-        for (const s of (data?.stats || [])) {
-          const key = s?.stat?.name;
-          const val = Number(s?.base_stat ?? 0);
-          if (key) map[key] = val;
-        }
-
-        const stats = {
-          hp: map.hp ?? 0,
-          atk: map.attack ?? 0,
-          def: map.defense ?? 0,
-          spa: map["special-attack"] ?? 0,
-          spd: map["special-defense"] ?? 0,
-          spe: map.speed ?? 0,
-        };
-        stats.total = stats.hp + stats.atk + stats.def + stats.spa + stats.spd + stats.spe;
-
-        statsCache[dexId] = stats;
-        if (alive) setCurStats(stats);
-      } catch {
-        if (alive) setCurStats(null);
-      }
-    })();
-
-    return () => {
-      alive = false;
-    };
-  }, [displayPokemon?.dexId]);
+  // Current Pokémon stats use the same source and form as the BST results.
+  useEffect(()=>{
+    let alive=true;
+    const key=bstPokemonKey(displayPokemon);
+    setCurStats(null);
+    if(key!=="0")loadDraftBaseStats(key).then(stats=>{if(alive)setCurStats(stats);}).catch(()=>{if(alive)setCurStats(null);});
+    return()=>{alive=false;};
+  },[displayPokemon?.dexId,displayPokemon?.formKey]);
 
   // ===== Evolution UI state (current Pokémon) =====
   const [evoLine, setEvoLine] = useState([]);
@@ -3064,6 +3037,7 @@ if (startsBlind && currentOptions.length) {
         botsConfig: botConfigsLobby,
         secondsPerBid,
         auctionMode: auctionModeStart,
+        winCondition: isBstDraft(settings)?"bst":"classic",
         blindMultiCount,
         blindMultiLoserCompensation: !!settings.blindMultiLoserCompensation,
         keepEvolvedForms: !!settings.keepEvolvedForms,
@@ -3127,6 +3101,7 @@ const secondsPerBid = Math.max(5, clampInt(settings.secondsPerBid, 5, 60));
   totalPokemon: Math.max(1, clampInt(settings.totalPokemon, 1, 999)),
   secondsPerBid,
   auctionMode: getAuctionMode(settings),
+  winCondition: isBstDraft(settings)?"bst":"classic",
   blindMultiCount: clampInt(settings?.blindMultiCount ?? 3, 2, 6),
   blindMultiLoserCompensation: !!settings.blindMultiLoserCompensation,
   keepEvolvedForms: !!settings.keepEvolvedForms,
@@ -5452,7 +5427,14 @@ function teamTitle(tid) {
                 </>
               )}
 
-              <Row label="Draft-Modus">
+              <Row label="Spielziel">
+                <select value={bstMode?"bst":"classic"} onChange={e=>updateSettings({winCondition:e.target.value})} style={selectDark}>
+                  <option value="classic" style={selectOption}>Normaler Team-Draft</option>
+                  <option value="bst" style={selectOption}>BST-Wettkampf</option>
+                </select>
+              </Row>
+              {bstMode&&<div style={lobbyHint}>Die Summe der sechs Basiswerte aller ersteigerten Pokémon entscheidet. Es zählt die tatsächlich gedraftete Form, auch Mega-Entwicklungen. Gleichstand = geteilter Sieg.</div>}
+              <Row label="Pokémon-Formen">
                 <select
                   value={settings.baseFormsOnly ? "baseOnly" : "allKeep"}
                   onChange={(e) => {
@@ -5899,6 +5881,7 @@ function teamTitle(tid) {
           >
             <div style={{ minWidth: 0 }}>
               <div style={lobbyTitle}>Auction Draft Lobby</div>
+              {bstMode&&<div style={lobbyHint}>BST-Wettkampf · Höchste Gesamt-BST gewinnt</div>}
             </div>
 
             <div
@@ -5965,9 +5948,9 @@ function teamTitle(tid) {
 
                   <button type="button" style={lobbySummaryCard} onClick={() => setSettingsModal("auction")}>
                     <div style={{ fontWeight: 950 }}>Auktion</div>
-                    <div style={{ opacity: 0.78 }}>{getAuctionSummary()}</div>
+                    <div style={{ opacity: 0.78 }}>{getAuctionSummary()} · {bstMode?"BST-Wettkampf":"Normaler Team-Draft"}</div>
                     <div style={lobbyHint}>
-                      Auktionsart, Blind-Multi und Draft-Modus bearbeiten.
+                      Auktionsart, Spielziel und Pokémon-Formen bearbeiten.
                     </div>
                   </button>
 
@@ -6109,7 +6092,7 @@ function teamTitle(tid) {
         <div style={auctionLayoutStyle}>
           {/* Teams */}
           <section style={auctionTeamsPanelStyle}>
-            <div style={{ fontWeight: 900, marginBottom: 10 }}>Teams</div>
+            <div style={{ fontWeight: 900, marginBottom: 10 }}>Teams {bstMode&&<span style={{fontWeight:700,fontSize:12,color:"#a6c7ff"}}>· BST-Wettkampf</span>}</div>
 
             <div style={auctionTeamsGridStyle}>
               {draft.teamIds.map((tid) => {
@@ -6975,16 +6958,25 @@ function teamTitle(tid) {
       {phase === "results" && (
         <section style={revealPanelStyle}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center" }}>
-            <div style={{ fontWeight: 900, fontSize: 18 }}>Draft fertig ✅</div>
+            <div style={{ fontWeight: 900, fontSize: 18 }}>{bstMode?"BST-Wettkampf beendet":"Draft fertig ✅"}</div>
             <button style={btnGhostSmall} onClick={goLobby} title="Zur Versus-Lobby">
               Zurück zur Lobby
             </button>
           </div>
 
-          <div style={{ opacity: 0.85, marginBottom: 10 }}>Jetzt kann jeder sein Team in der ROM nachbauen.</div>
+          {bstMode?<div style={{display:"grid",gap:8,margin:"10px 0 16px",padding:16,borderRadius:14,background:"rgba(23,43,69,.85)",border:"1px solid rgba(147,197,253,.35)"}} role="status">
+            <div style={{fontSize:12,fontWeight:800,color:"#a6c7ff"}}>BST-WETTKAMPF · GESAMTWERTUNG</div>
+            {!resultTotals?<div>Basiswerte werden geladen …</div>:!bstRanking.complete?<div>Einige Basiswerte fehlen. Noch kein Gewinner ermittelt. <button style={btnGhostSmall} onClick={()=>setBstRetry(v=>v+1)}>Erneut laden</button></div>:<>
+              <div style={{fontSize:22,fontWeight:950,color:"#f5d477"}}>{!bstRanking.winners.length?"Keine Pokémon ersteigert":bstRanking.winners.length===1?"Gewinner: "+teamTitle(bstRanking.winners[0]):"Geteilter Sieg: "+bstRanking.winners.map(teamTitle).join(" & ")}</div>
+              {bstRanking.rows.map(row=><div key={row.tid} style={{display:"grid",gridTemplateColumns:"32px minmax(0,1fr) auto",alignItems:"center",gap:8,padding:"7px 10px",background:row.rank===1&&row.total>0?"rgba(234,179,8,.12)":"rgba(9,20,35,.6)",borderRadius:8}}>
+                <b>{row.rank}.</b><span style={{overflowWrap:"anywhere"}}>{teamTitle(row.tid)} <small style={{opacity:.7}}>· {row.count} Pokémon</small></span><b>{row.total.toLocaleString("de-DE")} BST</b>
+              </div>)}
+            </>}
+            <small style={{opacity:.75}}>Gewertet werden die aktuellen sechs Basiswerte der ersteigerten Formen, nicht ihre späteren Entwicklungen.</small>
+          </div>:<div style={{ opacity: 0.85, marginBottom: 10 }}>Jetzt kann jeder sein Team in der ROM nachbauen.</div>}
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
-            {draft.teamIds.map((tid) => {
+          <div style={{ display: "grid", gridTemplateColumns: draftIsPortraitMobile?"minmax(0,1fr)":"repeat(2, minmax(0, 1fr))", gap: 12 }}>
+            {(bstMode&&resultTotals&&bstRanking.complete?bstRanking.rows.map(row=>row.tid):draft.teamIds).map((tid) => {
               const team = draft.teams?.[tid] ?? [];
               const ownerId = teamOwners?.[tid] || null;
 const bot = (draft?.bots || []).find((b) => b.teamId === tid || b.id === ownerId) || null;
@@ -7014,7 +7006,9 @@ const botInfo =
       })()
     : null;
 
-              const showDraftedAsIs = !!settings.keepEvolvedForms && !settings.baseFormsOnly;
+              const showDraftedAsIs = bstMode || (!!settings.keepEvolvedForms && !settings.baseFormsOnly);
+              const bstRow=bstRanking.rows.find(row=>row.tid===tid);
+              const bstWinner=bstMode&&resultTotals&&bstRanking.winners.includes(tid);
               const money = draft.budgets?.[tid] ?? 0;
               const free = teamIsFree(tid);
 
@@ -7037,14 +7031,15 @@ if (!showDraftedAsIs) {
                   key={tid}
                   style={{
                     ...playerCard,
-                    borderColor: free ? "rgba(239,68,68,0.35)" : "rgba(34,197,94,0.35)",
-                    background: free ? "rgba(34,197,94,0.08)" : "rgba(34,197,94,0.05)",
+                    borderColor: bstWinner?"rgba(234,179,8,.85)":free ? "rgba(239,68,68,0.35)" : "rgba(34,197,94,0.35)",
+                    background: bstWinner?"rgba(234,179,8,.10)":free ? "rgba(34,197,94,0.08)" : "rgba(34,197,94,0.05)",
                   }}
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
-                    <div style={{ fontWeight: 900 }}>{teamTitle(tid)}</div>
+                    <div style={{ fontWeight: 900 }}>{bstMode&&resultTotals&&bstRanking.complete?bstRow.rank+". ":""}{teamTitle(tid)}{bstWinner?" · Sieger":""}</div>
                     <div style={{ fontWeight: 900, opacity: 0.9 }}>{money}€ übrig</div>
                   </div>
+{bstMode&&<div style={{fontSize:20,fontWeight:950,marginTop:8,color:bstWinner?"#f5d477":"#a6c7ff"}}>Gesamt-BST: {resultTotals&&bstRow?.total!=null?bstRow.total.toLocaleString("de-DE"):"–"}</div>}
 {botInfo && (
   <div style={{ opacity: 0.85, fontSize: 12, marginTop: 2 }}>
     Bot: <b>{botInfo.diff}</b> — Verhalten: <b>{botInfo.b1Text}</b>
@@ -7079,6 +7074,7 @@ if (!showDraftedAsIs) {
             Gedraftet · {price}€
           </div>
         </div>
+        {bstMode&&<strong style={{whiteSpace:"nowrap",color:"#a6c7ff"}}>{resultTotals?.[bstPokemonKey(p)]??"–"} BST</strong>}
       </div>
     );
   })
