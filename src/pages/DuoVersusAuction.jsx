@@ -1494,11 +1494,13 @@ const winStopTimeoutRef = useRef(null);
 const lastAuctionCountRef = useRef(null);
 const startAudioRef = useRef(null); // start1/start2 (ein Player reicht)
 const endAudioRef = useRef(null);   // ende.mp3
+const [draftMusicMode,setDraftMusicMode]=useState(()=>localStorage.getItem("app_draft_music_mode")||"draft");
 const introKeyRef = useRef(null);   // damit intro nur 1x pro Draft läuft
 const endKeyRef = useRef(null);     // damit ende nur 1x pro Results läuft
 
 
 useEffect(() => {
+  if(draftMusicMode==="playlist"){lastBattleRunningRef.current=false;stopAllAudio();return;}
   // wenn wir nicht in der Auction sind -> battle sicher aus
   if (phase !== "auction") {
   lastBattleDexRef.current = null;
@@ -1533,7 +1535,7 @@ useEffect(() => {
     lastBattleDexRef.current = curDex;
     playBattleRestart();
   }
-}, [phase, timer?.running, timer?.paused, draft?.current?.dexId, soundMuted, genNum]);
+}, [phase, timer?.running, timer?.paused, draft?.current?.dexId, soundMuted, genNum, draftMusicMode]);
 
   // ===== Timer Warning (last 3s) =====
 const remainingSec = timer?.running ? Number(timer?.remaining ?? NaN) : NaN;
@@ -1818,23 +1820,24 @@ function playBeep(freq = 880, durationMs = 90, volume = 0.06) {
 const battleAudioRef = useRef(null);
 
 
+function availableMusicGen(gen){ return Number(gen)>=1&&Number(gen)<=7?Number(gen):7; }
 function battleSrcForGen(gen) {
-  return `/audio/gen${gen}/battle.mp3`;
+  return `/audio/gen${availableMusicGen(gen)}/battle.mp3`;
 }
 function winSrcForGen(gen) {
-  return `/audio/gen${gen}/auctionWin.mp3`;
+  return `/audio/gen${availableMusicGen(gen)}/auctionWin.mp3`;
 }
 function start1SrcForGen(gen) {
-  return `/audio/gen${gen}/start1.mp3`;
+  return `/audio/gen${availableMusicGen(gen)}/start1.mp3`;
 }
 function start2SrcForGen(gen) {
-  return `/audio/gen${gen}/start2.mp3`;
+  return `/audio/gen${availableMusicGen(gen)}/start2.mp3`;
 }
 function end1SrcForGen(gen) {
-  return `/audio/gen${gen}/ende1.mp3`;
+  return `/audio/gen${availableMusicGen(gen)}/ende1.mp3`;
 }
 function end2SrcForGen(gen) {
-  return `/audio/gen${gen}/ende2.mp3`;
+  return `/audio/gen${availableMusicGen(gen)}/ende2.mp3`;
 }
 
 function ensureBattleAudio() {
@@ -1918,6 +1921,11 @@ function stopBattle() {
     a.currentTime = 0;
   } catch {}
 }
+useEffect(()=>{
+  const listener=e=>{const mode=e.detail==="playlist"?"playlist":"draft";stopAllAudio();introKeyRef.current=null;endKeyRef.current=null;lastBattleRunningRef.current=false;setDraftMusicMode(mode);};
+  window.addEventListener("appDraftMusicModeChanged",listener);
+  return()=>window.removeEventListener("appDraftMusicModeChanged",listener);
+},[]);
 function stopAllAudio() {
   stopBattle();
   stopWin();
@@ -1926,6 +1934,7 @@ function stopAllAudio() {
 }
 
 async function playBattleRestart() {
+  if(localStorage.getItem("app_draft_music_mode")==="playlist")return;
   stopAllGlobalAudio();
   if (soundMuted) return;
 
@@ -1999,6 +2008,7 @@ function ensureEndAudio() {
 
 // start1 -> (onended) -> start2
 function playIntroOnce(gen) {
+  if(localStorage.getItem("app_draft_music_mode")==="playlist")return;
   if (soundMuted) return;
 
   // Sicherheit: nichts überlappen lassen
@@ -2014,6 +2024,7 @@ function playIntroOnce(gen) {
   a.currentTime = 0;
 
   const playStart2 = () => {
+    if (availableMusicGen(gen)===4 || localStorage.getItem("app_draft_music_mode")==="playlist") return;
     stopAllGlobalAudio();
     if (soundMuted) return;
     a.onended = null;
@@ -2027,6 +2038,7 @@ function playIntroOnce(gen) {
 }
 
 function playEndOnce(gen) {
+  if(localStorage.getItem("app_draft_music_mode")==="playlist")return;
   stopAllGlobalAudio();
   if (soundMuted) return;
 
@@ -2043,6 +2055,7 @@ function playEndOnce(gen) {
   a.currentTime = 0;
 
   const playEnd2 = () => {
+    if (![3,6].includes(availableMusicGen(gen)) || localStorage.getItem("app_draft_music_mode")==="playlist") return;
     if (soundMuted) return; // falls währenddessen gemutet wurde, starten wir Teil 2 nicht neu
     a.onended = null;
     a.src = end2SrcForGen(gen);
@@ -2074,6 +2087,7 @@ function stopWin() {
 
 
 function playWinOnce() {
+  if(localStorage.getItem("app_draft_music_mode")==="playlist")return;
   stopAllGlobalAudio();
   if (soundMuted) return;
 
@@ -2099,6 +2113,7 @@ function playWinOnce() {
 }
 
 async function playAuctionWin() {
+  if(localStorage.getItem("app_draft_music_mode")==="playlist")return;
   if (soundMuted) return;
 
   // battle aus
@@ -2535,6 +2550,7 @@ const submitBidSafe = () => {
 
 useEffect(() => {
   // Intro soll laufen wenn Draft läuft, aber noch niemand geboten hat
+  if (draftMusicMode==="playlist" || soundMuted) return;
   if (phase !== "auction") return;
   if (!draft?.current) return;
 
@@ -2561,6 +2577,7 @@ useEffect(() => {
   genNum,
   roomId,
   soundMuted,
+  draftMusicMode,
 ]);
 useEffect(() => {
   // ✅ sobald das erste Gebot kommt -> timer läuft -> Intro sofort aus
@@ -2571,7 +2588,7 @@ useEffect(() => {
 }, [phase, timer?.running, timer?.paused]);
 
 useEffect(() => {
-  if (phase !== "results") return;
+  if (draftMusicMode==="playlist" || soundMuted || phase !== "results") return;
 
   const key = `${roomId}|gen${genNum}|end|done${draft?.auctionCountDone ?? 0}|tp${draft?.totalPokemon ?? 0}`;
 
@@ -2586,6 +2603,7 @@ useEffect(() => {
   genNum,
   roomId,
   soundMuted,
+  draftMusicMode,
 ]);
 
   // ✅ NEW: Load types for my team (for TypeModal analysis)
