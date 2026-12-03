@@ -48,11 +48,12 @@ export function botBluff(s,random=Math.random){
  return bluffPlay(s,p,0,claim);
 }
 export function createImposter(ids,n,config,round=1,scores=Array(n).fill(0)){
- return {kind:"imposter",phase:"reveal",turn:0,n,config,ids,id:ids[(round-1)%ids.length],spy:Math.floor(Math.random()*n),ready:[],votes:{},round,scores,event:null};
+ return {kind:"imposter",phase:"reveal",turn:0,n,config,ids,id:ids[(round-1)%ids.length],spy:Math.floor(Math.random()*n),ready:[],votes:{},round,scores,event:null,messages:[]};
 }
 function imposterEnd(s,spyWins){const winners=spyWins?[s.spy]:Array.from({length:s.n},(_,i)=>i).filter(i=>i!==s.spy),scores=s.scores.map((v,i)=>v+(winners.includes(i)?1:0));return {...s,phase:"finished",scores,winners,event:{spyWins}};}
 export function imposterAction(s,p,a){
  if(p<0||p>=s.n)return s;
+ if(a.type==="message"&&["talk","vote"].includes(s.phase)){const message=String(a.text||"").trim().slice(0,240);return message?{...s,messages:[...(s.messages||[]),{player:p,text:message}].slice(-60)}:s;}
  if(a.type==="ready"&&s.phase==="reveal"&&!s.ready.includes(p)){const ready=[...s.ready,p];return {...s,ready,phase:ready.length===s.n?"talk":"reveal",turn:nextPlayer(p,s.n)};}
  if(a.type==="guess"&&["talk","vote"].includes(s.phase)&&p===s.spy&&String(a.guess||"").trim())return imposterEnd(s,String(a.guess).trim().toLocaleLowerCase("de")===nameOf(s.id).toLocaleLowerCase("de")||String(a.guess).trim()===String(s.id));
  if(a.type==="voteStart"&&s.phase==="talk"&&p!==s.spy)return {...s,phase:"vote",votes:{},turn:0,notice:"Abstimmung läuft."};
