@@ -20,7 +20,7 @@ export function createBluff(cards,n,config){
 export function bluffPlay(s,actor,index,claim){
  if(s.phase!=="play"||actor!==s.turn||!s.hands[actor]?.[index]||s.last&&s.hands[s.last.player].length===0||!validClaim(s.last?.claim??null,claim,s.config.resetMax))return s;
  const hands=s.hands.map(h=>[...h]),card=hands[actor].splice(index,1)[0];
- return {...s,hands,last:{player:actor,card,claim,accepted:false},accepts:[],pile:s.pile+1,turn:nextPlayer(actor,s.n),notice:"",event:null};
+ return {...s,hands,seq:(s.seq||0)+1,last:{player:actor,card,claim,accepted:false,seq:(s.seq||0)+1},accepts:[],pile:s.pile+1,turn:nextPlayer(actor,s.n),notice:"",event:null};
 }
 export function bluffAccept(s,actor){
  if(s.phase!=="play"||actor<0||actor>=s.n||!s.last||actor===s.last.player||s.hands[s.last.player].length||(s.accepts||[]).includes(actor))return s;
@@ -56,7 +56,7 @@ export function imposterAction(s,p,a){
  if(a.type==="message"&&["talk","vote"].includes(s.phase)){const message=String(a.text||"").trim().slice(0,240);return message?{...s,messages:[...(s.messages||[]),{player:p,text:message}].slice(-60)}:s;}
  if(a.type==="ready"&&s.phase==="reveal"&&!s.ready.includes(p)){const ready=[...s.ready,p];return {...s,ready,phase:ready.length===s.n?"talk":"reveal",turn:nextPlayer(p,s.n)};}
  if(a.type==="guess"&&["talk","vote"].includes(s.phase)&&p===s.spy&&String(a.guess||"").trim())return imposterEnd(s,String(a.guess).trim().toLocaleLowerCase("de")===nameOf(s.id).toLocaleLowerCase("de")||String(a.guess).trim()===String(s.id));
- if(a.type==="voteStart"&&s.phase==="talk"&&p!==s.spy)return {...s,phase:"vote",votes:{},turn:0,notice:"Abstimmung läuft."};
+ if(a.type==="voteStart"&&s.phase==="talk"&&p!==s.spy)return {...s,phase:"vote",voteId:(s.voteId||0)+1,votes:{},turn:0,notice:"Abstimmung läuft."};
  if(a.type==="vote"&&s.phase==="vote"&&s.votes[p]==null&&Number.isInteger(a.target)&&a.target>=0&&a.target<s.n&&a.target!==p){
   const votes={...s.votes,[p]:a.target};if(Object.keys(votes).length<s.n)return {...s,votes,turn:nextPlayer(p,s.n)};
   const counts=Array(s.n).fill(0);Object.values(votes).forEach(v=>counts[v]++);const leaders=bestPlayers(counts);
