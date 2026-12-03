@@ -20,14 +20,15 @@ export function createBluff(cards,n,config){
 export function bluffPlay(s,actor,index,claim){
  if(s.phase!=="play"||actor!==s.turn||!s.hands[actor]?.[index]||s.last&&s.hands[s.last.player].length===0||!validClaim(s.last?.claim??null,claim,s.config.resetMax))return s;
  const hands=s.hands.map(h=>[...h]),card=hands[actor].splice(index,1)[0];
- return {...s,hands,last:{player:actor,card,claim},pile:s.pile+1,turn:nextPlayer(actor,s.n),notice:"",event:null};
+ return {...s,hands,last:{player:actor,card,claim,accepted:false},accepts:[],pile:s.pile+1,turn:nextPlayer(actor,s.n),notice:"",event:null};
 }
 export function bluffAccept(s,actor){
- if(s.phase!=="play"||actor!==s.turn||!s.last||s.hands[s.last.player].length)return s;
- const p=s.last.player;return finishBluff({...refill(s,p),notice:"10 Bonuspunkte für eine leere Hand. Fünf neue Karten!",event:null});
+ if(s.phase!=="play"||actor<0||actor>=s.n||!s.last||actor===s.last.player||s.hands[s.last.player].length||(s.accepts||[]).includes(actor))return s;
+ const accepts=[...(s.accepts||[]),actor];if(accepts.length<s.n-1)return {...s,accepts};
+ const p=s.last.player;return finishBluff({...refill(s,p),last:{...s.last,accepted:true},accepts,notice:"10 Bonuspunkte für eine leere Hand. Fünf neue Karten!",event:null});
 }
 export function bluffChallenge(s,actor){
- if(s.phase!=="play"||!s.last||actor===s.last.player||actor<0||actor>=s.n)return s;
+ if(s.phase!=="play"||!s.last||actor===s.last.player||s.last.accepted||(s.accepts||[]).includes(actor)||actor<0||actor>=s.n)return s;
  const last=s.last,truth=last.card.bst===last.claim,loser=truth?actor:last.player,winner=truth?last.player:actor;
  const scores=[...s.scores];scores[winner]+=s.pile;
  let next=draw({...s,scores,phase:"reveal",last:null,pile:0,turn:loser,event:{...last,truth,loser,winner,points:s.pile,challenger:actor},acks:[]},loser,2);
@@ -37,9 +38,10 @@ export function bluffChallenge(s,actor){
 export function bluffContinue(s,actor){if(s.phase!=="reveal"||actor<0||actor>=s.n||s.acks.includes(actor))return s;const acks=[...s.acks,actor];return acks.length===s.n?finishBluff({...s,phase:"play",acks,event:null}):{...s,acks};}
 export function botBluff(s,random=Math.random){
  const p=1;if(s.phase==="reveal")return bluffContinue(s,p);if(s.phase!=="play")return s;
- if(s.last&&s.last.player!==p&&(random()<.23||s.last.claim>=780))return bluffChallenge(s,p);
+ if(s.last&&s.last.player!==p&&!s.last.accepted&&!(s.accepts||[]).includes(p)&&(random()<.23||s.last.claim>=780))return bluffChallenge(s,p);
+ if(s.last&&s.hands[s.last.player].length===0&&s.last.player!==p)return bluffAccept(s,p);
  if(s.turn!==p)return s;
- if(s.last&&s.hands[s.last.player].length===0)return bluffAccept(s,p);
+ if(s.last&&s.hands[s.last.player].length===0)return s;
  const prev=s.last?.claim??null,hand=s.hands[p],honest=hand.findIndex(c=>validClaim(prev,c.bst,s.config.resetMax));
  if(honest>=0&&random()<.8)return bluffPlay(s,p,honest,hand[honest].bst);
  const claim=prev==null||prev>=600?s.config.resetMax-10:prev+Math.min(20,800-prev);
