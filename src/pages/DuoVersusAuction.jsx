@@ -1392,10 +1392,14 @@ useEffect(() => {
     ...outer,
     display: phase === "lobby" ? "block" : "grid",
     alignContent: "start",
+    gridTemplateColumns: phase === "lobby" ? undefined : "minmax(0, 1fr)",
+    width: "100%",
+    minWidth: 0,
+    maxWidth: "100%",
     minHeight: "100svh",
     overflowX: "hidden",
     boxSizing: "border-box",
-    padding: draftIsCompact ? "8px 10px 24px" : outer?.padding,
+    padding: draftIsCompact ? "8px 10px 24px" : "10px 16px 24px",
     backgroundImage: hasDraftBackground
       ? `linear-gradient(${draftBgOverlay}, ${draftBgOverlay}), url('/backgrounds/background_draft.png')`
       : "none",
@@ -1405,6 +1409,7 @@ useEffect(() => {
     backgroundColor: hasDraftBackground ? "#05070b" : "transparent",
     backgroundAttachment: hasDraftBackground && !draftIsCompact ? "fixed" : "scroll",
     position: "relative",
+    isolation: "isolate",
   };
 
   const draft = auction?.draft || {
@@ -5083,6 +5088,18 @@ function teamTitle(tid) {
     whiteSpace: "nowrap",
   };
 
+  // A fixed two-track grid prevents the auto-fit grid from allocating a
+  // 340px track to the entire Pokémon panel on large displays.
+  const auctionStacked = draftIsCompact || draftViewport.width < 1050;
+  const auctionLayoutStyle = {
+    ...auctionGrid,
+    gridTemplateColumns: auctionStacked ? "minmax(0, 1fr)" : "minmax(0, 1.8fr) minmax(290px, 1fr)",
+    width: "100%",
+    maxWidth: 1800,
+    margin: "0 auto",
+    alignItems: "start",
+  };
+
   const auctionTeamsPanelStyle = {
     ...panel,
     gridColumn: "1 / -1",
@@ -5093,7 +5110,7 @@ function teamTitle(tid) {
 
   const auctionPokemonPanelStyle = {
     ...panel,
-    gridColumn: draftIsCompact ? "1 / -1" : "1 / 2",
+    gridColumn: auctionStacked ? "1 / -1" : "1 / 2",
     boxSizing: "border-box",
     minWidth: 0,
     overflow: "hidden",
@@ -5101,8 +5118,8 @@ function teamTitle(tid) {
 
   const auctionTimerPanelStyle = {
     ...panel,
-    gridColumn: draftIsCompact ? "1 / -1" : "2 / 3",
-    height: draftIsCompact ? "auto" : "min(61.5vh)",
+    gridColumn: auctionStacked ? "1 / -1" : "2 / 3",
+    height: "auto",
     boxSizing: "border-box",
     minWidth: 0,
     overflow: "hidden",
@@ -5121,7 +5138,7 @@ function teamTitle(tid) {
 
   const auctionPokemonInfoGridStyle = {
     display: "grid",
-    gridTemplateColumns: draftIsCompact ? "1fr" : "280px minmax(0, 1fr)",
+    gridTemplateColumns: draftIsPortraitMobile ? "minmax(0, 1fr)" : "minmax(0, 0.75fr) minmax(0, 1.25fr)",
     gap: draftIsCompact ? 12 : 16,
     alignItems: "start",
     minWidth: 0,
@@ -5171,12 +5188,13 @@ function teamTitle(tid) {
     gridTemplateColumns: draftIsPortraitMobile
       ? "1fr"
       : draftIsPhoneLandscape
-        ? "repeat(2, minmax(180px, 1fr))"
-        : `repeat(${evoLineWithMega.length}, minmax(220px, 1fr))`,
+        ? "repeat(auto-fit, minmax(min(100%, 180px), 1fr))"
+        : "repeat(auto-fit, minmax(min(100%, 190px), 1fr))",
     gap: draftIsCompact ? 8 : 10,
     width: "100%",
     justifyContent: "start",
-    overflowX: draftIsPortraitMobile ? "hidden" : "auto",
+    minWidth: 0,
+    overflowX: "hidden",
     paddingBottom: 6,
     boxSizing: "border-box",
   };
@@ -5799,24 +5817,8 @@ function teamTitle(tid) {
   if (err) return <div style={{ padding: 12, color: "crimson" }}>{err}</div>;
   if (room === null) return <div style={{ padding: 12, color: "crimson" }}>Room nicht gefunden.</div>;
 
-  const showDraftBackground = hasDraftBackground;
-
-const draftBgStyle = {
-  position: "fixed",
-  inset: 0,
-  zIndex: -1,
-  backgroundImage:
-    `linear-gradient(${draftBgOverlay}, ${draftBgOverlay}), url('/backgrounds/background_draft.png')`,
-  backgroundSize: "cover",
-  backgroundPosition: phase === "lobby" ? "center 24%" : "center 30%",
-  backgroundRepeat: "no-repeat",
-  backgroundAttachment: "fixed",
-  backgroundColor: "#05070b",
-};
-
   return (
-  <div style={outerStyle}>
-    {showDraftBackground && <div style={draftBgStyle} />}
+  <div className="draft-auction-page" style={outerStyle}>
       <div
         style={{
           ...topLine,
@@ -6178,7 +6180,7 @@ const draftBgStyle = {
       {renderTeamModal()}
 
       {phase === "auction" && (
-        <div style={auctionGrid}>
+        <div style={auctionLayoutStyle}>
           {/* Teams */}
           <section style={auctionTeamsPanelStyle}>
             <div style={{ fontWeight: 900, marginBottom: 10 }}>Teams</div>
@@ -6384,15 +6386,16 @@ const draftBgStyle = {
 
                 {/* RIGHT: Pokémon + info (centered) */}
                 <div style={auctionPokemonSideStyle}>
-                  <div style={{ ...pokeHeroWrap, justifySelf: "center" }}>
+                  <div style={{ ...pokeHeroWrap, width: "100%", maxWidth: 320, justifySelf: "center" }}>
                     <button
                       style={pokeHeroBtn}
                       onClick={() => openPokemonDetails(displayPokemon.dexId)}
                       title="Pokémon-Details öffnen"
                     >
                       <img
-                        src={displayPokemon.imageUrl}
-                        alt={displayPokemon.name}
+                        src={displayPokemon.imageUrl || dexIdToImageUrl(displayPokemon.dexId)}
+                        alt={displayPokemon.name || getPokemonName(displayPokemon.dexId)}
+                        onError={(e) => { const fallback = dexIdToImageUrl(displayPokemon.dexId); if (e.currentTarget.getAttribute("src") !== fallback) e.currentTarget.src = fallback; }}
                         style={pokeHeroImg}
                       />
                     </button>
@@ -6434,7 +6437,7 @@ const draftBgStyle = {
                   </div>
 
                   <div style={{ textAlign: "center", justifySelf: "center" }}>
-                    <div style={{ fontSize: 20, fontWeight: 900 }}>{displayPokemon.name}</div>
+                    <div style={{ fontSize: 20, fontWeight: 900 }}>{displayPokemon.name || getPokemonName(displayPokemon.dexId)}</div>
 
                     {(() => {
                       const tag = getSpecialTag(displayPokemon.dexId, { isMega: !!displayPokemon?.formKey });
