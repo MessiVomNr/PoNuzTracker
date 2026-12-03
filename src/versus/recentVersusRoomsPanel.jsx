@@ -7,8 +7,10 @@ import { doc, onSnapshot } from "firebase/firestore";
 export default function RecentVersusRoomsPanel({
   onReconnect,
   onDeleteRoom,
+  onRenameRoom,
   canDeleteRoom,
 }) {
+  const [liveTitles,setLiveTitles]=useState({});
   const [rooms, setRooms] = useState(() => loadRecentVersusRooms());
 
   useEffect(() => {
@@ -36,7 +38,7 @@ export default function RecentVersusRoomsPanel({
         if (!snap.exists()) {
           removeRecentVersusRoom(id);
           setRooms(loadRecentVersusRooms());
-        }
+        }else{const data=snap.data();setLiveTitles(prev=>({...prev,[id]:String(data.title??data.roomTitle??"")}));}
       });
     });
 
@@ -76,17 +78,17 @@ export default function RecentVersusRoomsPanel({
       <div className="versus-recent-list">
         {rooms.map((r) => {
           const id = String(r.roomId || "").toUpperCase();
-          const title = String(r.title || "").trim();
+          const title = String(liveTitles[id] ?? r.title ?? "").trim();
           const lastSeen = formatDate(r.lastSeenAt);
 
           return (
             <article key={id} className="versus-recent-room-card">
               <div className="versus-recent-room-head">
                 <div className="versus-recent-room-main">
-                  <strong>{id}</strong>
+                  <strong>{title || id}</strong>
 
                   {title ? (
-                    <span>{title}</span>
+                    <span>Raumcode: {id}</span>
                   ) : (
                     <span>Versus Lobby</span>
                   )}
@@ -117,7 +119,7 @@ export default function RecentVersusRoomsPanel({
                   Aus Liste entfernen
                 </button>
 
-                {canDeleteRoom?.(id) ? (
+                {canDeleteRoom?.(id) ? (<><button type="button" className="pnt-button pnt-button-ghost" onClick={()=>onRenameRoom?.(id,title)}>Umbenennen</button>
                   <button
                     type="button"
                     className="pnt-button pnt-button-danger"
@@ -125,7 +127,7 @@ export default function RecentVersusRoomsPanel({
                     title="Löscht die Lobby aus Firestore"
                   >
                     Lobby löschen
-                  </button>
+                  </button></>
                 ) : null}
               </div>
             </article>
