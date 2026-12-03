@@ -249,7 +249,7 @@ export default function VersusLobby() {
 
         <header className="versus-lobby-header">
           <span className="pnt-kicker">Draft Lobby</span>
-          <h1 className="pnt-title">Versus Lobby</h1>
+          <h1 className="pnt-title">{room?.title||"Versus Lobby"}</h1>
           <p className="pnt-subtitle">
             Warte auf deine Mitspieler, übertrage bei Bedarf den Host und starte dann den Draft.
           </p>

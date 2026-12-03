@@ -5901,7 +5901,7 @@ function teamTitle(tid) {
             }}
           >
             <div style={{ minWidth: 0 }}>
-              <div style={lobbyTitle}>Auction Draft Lobby</div>
+              <div style={lobbyTitle}>{room?.title||"Auction Draft Lobby"}</div>
               {hasGoals&&<div style={lobbyHint}>{goalSummary}</div>}
             </div>
 

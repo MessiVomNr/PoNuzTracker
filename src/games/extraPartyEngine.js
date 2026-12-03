@@ -1,7 +1,7 @@
 import {shuffle,poolOf,nameOf} from "./partyGameEngine";
 export const nextPlayer=(p,n)=>(p+1)%n;
 export const JOKERS=[["randomDelete","Zufällig löschen"],["targetDelete","Gezielt löschen"],["randomSteal","Zufällig klauen"],["targetSteal","Gezielt klauen"],["swap","Zufällig tauschen"]];
-export const defaults={handSize:5,resetMax:400,target:30,slots:10,offers:30,visibility:"full",steal:false,jokers:Object.fromEntries(JOKERS.map(([k])=>[k,1])),size:8,fleetCount:3,hitAgain:true};
+export const defaults={handSize:5,resetMax:400,target:30,slots:10,offers:30,visibility:"full",steal:false,jokers:Object.fromEntries(JOKERS.map(([k])=>[k,1])),size:8,fleetCount:3,fleetLengths:[4,3,2],fleetShapes:["straight","straight","straight"],samePokemon:true,noTouch:false,hitAgain:true};
 export function validClaim(previous,claim,resetMax=400){return Number.isInteger(claim)&&claim>=100&&claim<=800&&(previous==null||previous>=600?claim<resetMax:claim>previous);}
 export function sampleIds(gens,n){const pool=poolOf(gens);if(pool.length<n)throw Error("Zu wenige Pokémon für diese Einstellungen.");return shuffle(pool).slice(0,n);}
 export function bestPlayers(scores){const best=Math.max(...scores);return scores.map((s,i)=>s===best?i:-1).filter(i=>i>=0);}
@@ -55,7 +55,8 @@ export function imposterAction(s,p,a){
  if(p<0||p>=s.n)return s;
  if(a.type==="message"&&["talk","vote"].includes(s.phase)){const message=String(a.text||"").trim().slice(0,240);return message?{...s,messages:[...(s.messages||[]),{player:p,text:message}].slice(-60)}:s;}
  if(a.type==="ready"&&s.phase==="reveal"&&!s.ready.includes(p)){const ready=[...s.ready,p];return {...s,ready,phase:ready.length===s.n?"talk":"reveal",turn:nextPlayer(p,s.n)};}
- if(a.type==="guess"&&["talk","vote"].includes(s.phase)&&p===s.spy&&String(a.guess||"").trim())return imposterEnd(s,String(a.guess).trim().toLocaleLowerCase("de")===nameOf(s.id).toLocaleLowerCase("de")||String(a.guess).trim()===String(s.id));
+ if(a.type==="revealSpy"&&["reveal","talk","vote"].includes(s.phase)&&p===s.spy)return {...s,phase:"guess",turn:p};
+ if(a.type==="guess"&&["reveal","talk","vote","guess"].includes(s.phase)&&p===s.spy&&String(a.guess||"").trim())return imposterEnd(s,String(a.guess).trim().toLocaleLowerCase("de")===nameOf(s.id).toLocaleLowerCase("de")||String(a.guess).trim()===String(s.id));
  if(a.type==="voteStart"&&s.phase==="talk"&&p!==s.spy)return {...s,phase:"vote",voteId:(s.voteId||0)+1,votes:{},turn:0,notice:"Abstimmung läuft."};
  if(a.type==="vote"&&s.phase==="vote"&&s.votes[p]==null&&Number.isInteger(a.target)&&a.target>=0&&a.target<s.n&&a.target!==p){
   const votes={...s.votes,[p]:a.target};if(Object.keys(votes).length<s.n)return {...s,votes,turn:nextPlayer(p,s.n)};
@@ -65,7 +66,7 @@ export function imposterAction(s,p,a){
  return s;
 }
 export function createRoulette(kind,cards,n,config){return {kind,phase:"play",turn:0,n,config,deck:cards.slice(0,config.offers),reserve:cards.slice(config.offers),index:0,teams:Array.from({length:n},()=>[]),jokers:Array.from({length:n},()=>({...config.jokers})),notice:"",rejectedBy:null,passes:[],event:null};}
-function nextOffer(s,p){const index=s.index+1;return {...s,index,turn:nextPlayer(p,s.n),phase:index>=s.deck.length?"finished":"play",rejectedBy:null,passes:[]};}
+function nextOffer(s,p){const index=s.index+1;const card=s.deck[s.index];const event={card,notice:s.notice,seq:index};return {...s,event,index,turn:nextPlayer(p,s.n),phase:index>=s.deck.length?"finished":"play",rejectedBy:null,passes:[]};}
 export function rouletteAction(s,p,a){
  if(p<0||p>=s.n)return s;
  if(s.phase==="steal"){
@@ -86,22 +87,33 @@ export function rouletteAction(s,p,a){
  if(a.key.includes("Steal"))teams[p].push(card);
  if(a.key==="swap"){const own=Math.floor(Math.random()*teams[p].length),other=teams[p][own];teams[p][own]=card;teams[a.target].push(other);}
  const jokers=s.jokers.map(j=>({...j}));jokers[p][a.key]--;
- return {...s,teams,jokers,notice:JOKERS.find(([k])=>k===a.key)[1]+": "+(s.config.visibility==="full"?nameOf(card.id):"Pokémon")};
+ return {...s,teams,jokers,notice:JOKERS.find(([k])=>k===a.key)[1]+": "+nameOf(card.id),event:{card,notice:JOKERS.find(([k])=>k===a.key)[1],seq:(s.event?.seq||0)+1}};
 }
-export function fleetSizes(count){return [4,3,2,3,2].slice(0,count);}
-export function cellsFor(start,length,vertical,size){const x=start%size,y=Math.floor(start/size);if(!Number.isInteger(start)||start<0||start>=size*size||x+(vertical?0:length-1)>=size||y+(vertical?length-1:0)>=size)return [];return Array.from({length},(_,i)=>start+i*(vertical?size:1));}
-export function makeFleet(size=8,count=3){
- for(let attempt=0;attempt<100;attempt++){const used=new Set(),ships=[];for(const length of fleetSizes(count)){const options=[];for(let i=0;i<size*size;i++)for(const v of [false,true]){const cells=cellsFor(i,length,v,size);if(cells.length&&cells.every(c=>!used.has(c)))options.push(cells);}if(!options.length)break;const cells=shuffle(options)[0];cells.forEach(c=>used.add(c));ships.push(cells);}if(ships.length===count)return ships;}
- throw Error("Flotte passt nicht auf das Spielfeld.");
+export function fleetSizes(count){return [4,3,2,5,2].slice(0,count);}
+export function fleetSpecs(config){const lengths=config.fleetLengths?.length===config.fleetCount?config.fleetLengths:fleetSizes(config.fleetCount);return lengths.map((length,i)=>({length,shape:length>=3&&config.fleetShapes?.[i]==="corner"?"corner":"straight"}));}
+export function cellsFor(start,length,rotation,size,shape="straight"){
+ if(!Number.isInteger(start)||start<0||start>=size*size||!Number.isInteger(length)||length<2||length>5)return [];
+ const rot=typeof rotation==="boolean"?Number(rotation):((Number(rotation)||0)%4+4)%4;
+ const offsets=Array.from({length},(_,i)=>shape==="corner"&&length>=3&&i>=length-1?[length-2,1]:[i,0]).map(([x,y])=>rot===0?[x,y]:rot===1?[-y,x]:rot===2?[-x,-y]:[y,-x]);
+ const minX=Math.min(...offsets.map(p=>p[0])),minY=Math.min(...offsets.map(p=>p[1]));
+ const x=start%size,y=Math.floor(start/size);
+ const coords=offsets.map(([dx,dy])=>[x+dx-minX,y+dy-minY]);
+ return coords.every(([a,b])=>a>=0&&b>=0&&a<size&&b<size)?coords.map(([a,b])=>b*size+a):[];
+}
+export function fitsFleet(cells,fleet,size,noTouch=false){const used=fleet.flat();return cells.length>0&&cells.every(c=>!used.some(u=>u===c||noTouch&&Math.abs(u%size-c%size)<=1&&Math.abs(Math.floor(u/size)-Math.floor(c/size))<=1));}
+export function makeFleet(size=8,count=3,config={fleetCount:count}){
+ const specs=fleetSpecs(config);
+ for(let attempt=0;attempt<120;attempt++){const ships=[];for(const spec of specs){const options=[];for(let i=0;i<size*size;i++)for(let rot=0;rot<(spec.shape==="corner"?4:2);rot++){const cells=cellsFor(i,spec.length,rot,size,spec.shape);if(fitsFleet(cells,ships,size,config.noTouch))options.push(cells);}if(!options.length)break;ships.push(shuffle(options)[0]);}if(ships.length===count)return ships;}
+ throw Error("Flotte passt nicht auf das Spielfeld. Wähle ein größeres Feld oder erlaube Berührungen.");
 }
 export function createShips(ids,config){return {kind:"ships",phase:"place",turn:0,n:2,config,ids,fleets:[[],[]],ready:[],shots:[[],[]],event:null,notice:"",winner:null};}
 export function shipAction(s,p,a){
  if(![0,1].includes(p))return s;const {size,fleetCount,hitAgain}=s.config;
  if(s.phase==="place"&&!s.ready.includes(p)){
   const fleets=s.fleets.map(f=>f.map(c=>[...c]));
-  if(a.type==="random")fleets[p]=makeFleet(size,fleetCount);
+  if(a.type==="random")fleets[p]=makeFleet(size,fleetCount,s.config);
   else if(a.type==="undo")fleets[p].pop();
-  else if(a.type==="place"){const length=fleetSizes(fleetCount)[fleets[p].length];if(!length)return s;const cells=cellsFor(a.cell,length,a.vertical,size);if(!cells.length||cells.some(c=>fleets[p].flat().includes(c)))return s;fleets[p].push(cells);}
+  else if(a.type==="place"){const spec=fleetSpecs(s.config)[fleets[p].length];if(!spec)return s;const cells=cellsFor(a.cell,spec.length,a.rotation??a.vertical,size,spec.shape);if(!fitsFleet(cells,fleets[p],size,s.config.noTouch))return s;fleets[p].push(cells);}
   else if(a.type==="ready"&&fleets[p].length===fleetCount){const ready=[...s.ready,p];return {...s,ready,turn:ready.length===2?0:1-p,phase:ready.length===2?"play":"place"};}else return s;
   return {...s,fleets};
  }

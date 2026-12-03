@@ -34,13 +34,7 @@ export function upsertRecentVersusRoom(room) {
 export function removeRecentVersusRoom(roomIdRaw) {
   const roomId = String(roomIdRaw || "").trim().toUpperCase();
   if (!roomId) return;
-try {
-    const list = loadRecentVersusRooms();
-    const next = (list || []).filter((x) => String(x?.roomId || "").toUpperCase() !== rid);
-    saveRecentVersusRooms(next);
-  } catch {
-    // ignore
-  }
+
   const prev = loadRecentVersusRooms();
   const next = prev.filter((x) => String(x?.roomId || "").toUpperCase() !== roomId);
   localStorage.setItem(KEY, JSON.stringify(next));
