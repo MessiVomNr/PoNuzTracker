@@ -41,3 +41,18 @@ export function memoryMove(state,index,player){
   return {...state,open,phase:"miss"};
 }
 export function clearMiss(state,player){return state.phase==="miss"&&state.turn===player?{...state,open:[],turn:(player+1)%state.scores.length,phase:"play"}:state;}
+
+export function guessName(name,index){return String(name||"").trim().slice(0,20)||"Spieler "+(index+1);}
+export function newGuessRound(state,gens=state.gens||GENS,count=state.count||state.board?.length||24){
+  const board=makeBoard(gens,count);
+  return {...state,gens:[...gens],count,board,round:(state.round||0)+1,turn:0,phase:"choose",ready:[false,false],history:[],pending:null,winner:-1,rematch:[false,false]};
+}
+export function guessLobby(state){
+  return {...state,phase:"lobby",ready:[false,false],history:[],pending:null,winner:-1,rematch:[false,false]};
+}
+export function voteGuessRematch(state,player){
+  if(state.phase!=="finished"||![0,1].includes(player))return state;
+  const rematch=[...(state.rematch||[false,false])];
+  rematch[player]=true;
+  return rematch.every(Boolean)?newGuessRound(state):{...state,rematch};
+}
