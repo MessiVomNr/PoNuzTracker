@@ -5,7 +5,7 @@ import { createRoom, joinRoom, getStoredPlayerId, renameRoom } from "./versusSer
 import RecentVersusRoomsPanel from "./recentVersusRoomsPanel";
 import { upsertRecentVersusRoom, removeRecentVersusRoom } from "./recentVersusRooms";
 import { db } from "../firebase";
-import { doc, deleteDoc, getDoc } from "firebase/firestore";
+import { doc, runTransaction, getDoc } from "firebase/firestore";
 
 export default function VersusHome() {
   const nav = useNavigate();
@@ -152,7 +152,7 @@ export default function VersusHome() {
     }
   }
 
-  async function deleteLobby(roomIdFromList) {
+  async function deleteLobby(roomIdFromList,title) {
     setErr("");
 
     const rid = normRoomId(roomIdFromList);
@@ -165,13 +165,13 @@ export default function VersusHome() {
       return;
     }
 
-    setModalError("");setModal({kind:"delete",rid});
+    setModalError("");setModal({kind:"delete",rid,title});
   }
   async function confirmModal(){
     if(!modal||modalBusy)return;const rid=modal.rid;setModalBusy(true);setModalError("");
     try{if(!await isHostOfRoom(rid))throw Error("Nur der Host darf diese Lobby ändern.");
       if(modal.kind==="rename"){await renameRoom(rid,getSessionPlayerIdForRoom(rid)||getStoredPlayerId(rid),editTitle);await saveRecentRoom(rid);}
-      else{await deleteDoc(doc(db,"versusRooms",rid));removeRecentVersusRoom(rid);}
+      else{const ref=doc(db,"versusRooms",rid),pid=getSessionPlayerIdForRoom(rid)||getStoredPlayerId(rid);await runTransaction(db,async tx=>{const snap=await tx.get(ref);if(snap.exists()){if(snap.data().hostPlayerId!==pid)throw Error("Nur der Host darf die Lobby löschen.");tx.delete(ref);}});removeRecentVersusRoom(rid);}
       setModal(null);
     }catch(e){setModalError(e.message||"Aktion fehlgeschlagen.");}finally{setModalBusy(false);}
   }
@@ -356,7 +356,7 @@ export default function VersusHome() {
 
             <RecentVersusRoomsPanel
               onReconnect={(rid) => reconnectToRoom(rid)}
-              onDeleteRoom={(rid) => deleteLobby(rid)}
+              onDeleteRoom={deleteLobby}
               onRenameRoom={openRename}
               canDeleteRoom={(rid) => {
                 const id = normRoomId(rid);
@@ -380,7 +380,7 @@ export default function VersusHome() {
         )}
       </div>
       <dialog ref={dialogRef} className="versus-room-dialog" onCancel={e=>{e.preventDefault();if(!modalBusy)setModal(null);}} aria-labelledby="room-dialog-title">
-        {modal&&<><h2 id="room-dialog-title">{modal.kind==="delete"?"Lobby löschen?":"Lobby umbenennen"}</h2><p>{modal.kind==="delete"?"Die Lobby "+modal.rid+" wird dauerhaft gelöscht.":"Raumcode: "+modal.rid}</p>{modal.kind==="rename"&&<input autoFocus className="pnt-input" aria-label="Lobbyname" maxLength={60} value={editTitle} onChange={e=>setEditTitle(e.target.value)}/>} {modalError&&<p role="alert">{modalError}</p>}<div className="versus-dialog-actions"><button className="pnt-button" disabled={modalBusy} onClick={()=>setModal(null)}>Abbrechen</button><button className={"pnt-button "+(modal.kind==="delete"?"pnt-button-danger":"pnt-button-primary")} disabled={modalBusy} onClick={confirmModal}>{modalBusy?"Wird gespeichert …":modal.kind==="delete"?"Lobby löschen":"Speichern"}</button></div></>}
+        {modal&&<><h2 id="room-dialog-title">{modal.kind==="delete"?"Lobby löschen?":"Lobby umbenennen"}</h2><p>{modal.kind==="delete"?"Die Lobby "+(modal.title?modal.title+" ("+modal.rid+")":modal.rid)+" wird dauerhaft gelöscht.":"Raumcode: "+modal.rid}</p>{modal.kind==="rename"&&<input autoFocus className="pnt-input" aria-label="Lobbyname" maxLength={60} value={editTitle} onChange={e=>setEditTitle(e.target.value)}/>} {modalError&&<p role="alert">{modalError}</p>}<div className="versus-dialog-actions"><button className="pnt-button" disabled={modalBusy} onClick={()=>setModal(null)}>Abbrechen</button><button className={"pnt-button "+(modal.kind==="delete"?"pnt-button-danger":"pnt-button-primary")} disabled={modalBusy} onClick={confirmModal}>{modalBusy?"Wird gespeichert …":modal.kind==="delete"?"Lobby löschen":"Speichern"}</button></div></>}
       </dialog>
       <style>{".versus-room-dialog{background:#15243a;color:#eaf2ff;border:1px solid #456184;border-radius:16px;padding:24px;width:min(440px,calc(100vw - 32px));box-sizing:border-box;box-shadow:0 20px 70px #0009}.versus-room-dialog::backdrop{background:#020817b8;backdrop-filter:blur(4px)}.versus-room-dialog h2{margin:0 0 10px;text-shadow:none}.versus-room-dialog p{color:#bacbe1;line-height:1.5}.versus-dialog-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:20px}"}</style>
     </div>
