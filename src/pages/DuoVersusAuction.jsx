@@ -2757,7 +2757,6 @@ const normalizedSettings = {
     owners[tid] = myPlayerId;
 
     tx.update(roomRef, {
-      "versus.auction.battle": null,
       "versus.auction.teamOwners": owners,
       "versus.auction.updatedAt": serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -3065,6 +3064,7 @@ if (startsBlind && currentOptions.length) {
       },
       "versus.auction.teamOwners": owners,
       "versus.auction.teamNames": teamNamesForDraft,
+      "versus.auction.battle": null,
       "versus.auction.draft": {
         auctionCountDone: 0,
         current,
@@ -6113,7 +6113,7 @@ function teamTitle(tid) {
         <div style={auctionLayoutStyle}>
           {/* Teams */}
           <section style={auctionTeamsPanelStyle}>
-            <div style={{ fontWeight: 900, marginBottom: 10 }}>Teams {bstMode&&<span style={{fontWeight:700,fontSize:12,color:"#a6c7ff"}}>· BST-Wettkampf</span>}</div>
+            <div style={{ fontWeight: 900, marginBottom: 10 }}>Teams {hasGoals&&<span style={{fontWeight:700,fontSize:12,color:"#a6c7ff"}}>· {goalSummary}</span>}</div>
 
             <div style={auctionTeamsGridStyle}>
               {draft.teamIds.map((tid) => {
