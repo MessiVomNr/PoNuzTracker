@@ -15,7 +15,7 @@ export default function TypeTrainerMenu() {
           <h1>Typen-Trainer</h1>
           <p>Lerne alle 18 Pokémon-Typen – ganz entspannt oder auf Punktejagd.</p>
         </header>
-        <div className="games-hub-card-grid">
+        <div className="games-hub-card-grid"><button className="games-hub-card games-hub-card-primary" onClick={()=>navigate("/games/type-trainer/classic")}><span className="games-hub-card-icon games-hub-card-icon-muted">4</span><span className="games-hub-card-content"><span className="games-hub-card-title">Klassisches Typen-Quiz</span><span className="games-hub-card-text">Vier Antworten, eine richtige. Einfach üben.</span></span><span className="games-hub-card-arrow">›</span></button>
           <button type="button" className="games-hub-card games-hub-card-primary" onClick={() => navigate("/games/type-trainer/effectiveness")}>
             <span className="games-hub-card-icon games-hub-card-icon-muted"><span className="type-trainer-menu-icon" aria-hidden="true">2×</span></span>
             <span className="games-hub-card-content">
