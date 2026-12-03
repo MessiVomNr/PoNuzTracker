@@ -1,5 +1,7 @@
 // src/versus/DuoVersusAuction.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import {readAudioSettings,publishAudioSettings,subscribeAudioSettings} from "../utils/audioSettings";
+import DraftChat from "../components/DraftChat";
 import { useNavigate, useParams } from "react-router-dom";
 import { subscribeRoom, transferHost, heartbeat, getStoredPlayerId  } from "../versus/versusService"; // System A: versusRooms
 import { db } from "../firebase";
@@ -1088,48 +1090,13 @@ export default function DuoVersusAuction() {
   const [room, setRoom] = useState(null);
   const [err, setErr] = useState("");
   const [typeModalOpen, setTypeModalOpen] = useState(false);
-// 🔊 Audio Settings (kommt aus ESC-Menü via appAudioSettingsChanged)
-// Keys wie in GlobalEscapeMenu.jsx:
-const AUDIO_KEYS = {
-  muted: "app_audio_muted_v1",
-  volume: "app_audio_volume_v1", // 0..1
-};
-
-// Fallback: deine alten Keys noch mitlesen (damit nix „resetet“)
-const LEGACY_KEYS = {
-  muted: "versusSoundMuted",
-  volume: "versusSoundVolume", // 0..100
-};
-
-const [soundMuted, setSoundMuted] = useState(() => {
-  const mNew = localStorage.getItem(AUDIO_KEYS.muted);
-  if (mNew != null) return mNew === "1";
-  return localStorage.getItem(LEGACY_KEYS.muted) === "1";
-});
-
-const [soundVolume, setSoundVolume] = useState(() => {
-  const vNew = localStorage.getItem(AUDIO_KEYS.volume);
-  if (vNew != null) {
-    const v = Number(vNew);
-    const vv = Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.6;
-    return Math.round(vv * 100);
-  }
-
-  const vOld = Number(localStorage.getItem(LEGACY_KEYS.volume) ?? "80");
-  return Number.isFinite(vOld) ? Math.max(0, Math.min(100, vOld)) : 80;
-});
-// =========================================================
-// GLOBAL AUDIO REGISTRY (für alle new Audio() in der App)
-// - verhindert "Ghost Audio", doppelte Songs
-// - ESC Menü kann global Mute/Volume setzen
-// =========================================================
-function readGlobalAudioSettings() {
-  const muted = localStorage.getItem(AUDIO_KEYS.muted) === "1";
-  const vRaw = localStorage.getItem(AUDIO_KEYS.volume);
-  const volume = vRaw == null ? 0.6 : Math.max(0, Math.min(1, Number(vRaw)));
-  return { muted, volume };
-}
-
+// Shared master audio preferences (0..1 in storage, percent in UI).
+const [soundSettings,setSoundSettings]=useState(readAudioSettings);
+const soundMuted=soundSettings.muted, soundVolume=Math.round(soundSettings.volume*100);
+useEffect(()=>subscribeAudioSettings(setSoundSettings),[]);
+function readGlobalAudioSettings(){return readAudioSettings();}
+function setMasterVolume(value){setSoundSettings(publishAudioSettings({volume:Number(value)/100}));}
+function toggleSoundMuted(){setSoundSettings(publishAudioSettings({muted:!readAudioSettings().muted}));}
 // global registry auf window
 function getAudioRegistry() {
   if (!window.__GLOBAL_AUDIO_REGISTRY__) window.__GLOBAL_AUDIO_REGISTRY__ = new Set();
@@ -1161,45 +1128,6 @@ function stopAllGlobalAudio() {
     const reg = getAudioRegistry();
     reg.forEach((a) => stopAudio(a));
   } catch {}
-}
-
-function setMasterVolume(nextRaw) {
-  const next = Math.max(0, Math.min(100, Number(nextRaw)));
-  setSoundVolume(next);
-  localStorage.setItem("versusSoundVolume", String(next));
-}
-// ✅ Sync: ESC-Menü -> Draft Audio
-useEffect(() => {
-  function onAudioChanged(e) {
-    const next = e?.detail;
-    if (!next) return;
-
-    const muted = !!next.muted;
-    const vol01 = Math.max(0, Math.min(1, Number(next.volume ?? 0.6)));
-    const volPct = Math.round(vol01 * 100);
-
-    setSoundMuted(muted);
-    setSoundVolume(volPct);
-
-    // neue Keys persistieren
-    localStorage.setItem(AUDIO_KEYS.muted, muted ? "1" : "0");
-    localStorage.setItem(AUDIO_KEYS.volume, String(vol01));
-
-    // alte Keys weiter pflegen (falls irgendwo im Code noch benutzt)
-    localStorage.setItem(LEGACY_KEYS.muted, muted ? "1" : "0");
-    localStorage.setItem(LEGACY_KEYS.volume, String(volPct));
-  }
-
-  window.addEventListener("appAudioSettingsChanged", onAudioChanged);
-  return () => window.removeEventListener("appAudioSettingsChanged", onAudioChanged);
-}, []);
-
-function toggleSoundMuted() {
-  setSoundMuted((v) => {
-    const next = !v;
-    localStorage.setItem("versusSoundMuted", next ? "1" : "0");
-    return next;
-  });
 }
 
   // ✅ NEW: Team types map for analysis modal
@@ -1585,7 +1513,7 @@ useEffect(() => {
 
       // 3 -> 880Hz, 2 -> 980Hz, 1 -> 1100Hz
       const freq = remainingSec === 1 ? 1100 : remainingSec === 2 ? 980 : 880;
-      playBeep(freq, 95, 0.004 * (soundVolume ?? 0.6));
+      playBeep(freq, 95, 0.004 * soundVolume);
     }
   } else {
     lastBeepSecondRef.current = null;
@@ -1923,15 +1851,7 @@ function ensureWinAudio() {
   return w;
 }
 
-function applyAudioSettings(a, baseVolume = 1) {
-  if (!a) return;
-
-  const percent = Math.max(0, Math.min(100, soundVolume));
-  const vol = (percent / 100) * baseVolume;
-
-  a.muted = !!soundMuted;
-  a.volume = Math.max(0, Math.min(1, vol));
-}
+function applyAudioSettings(a, baseVolume = 1) { applySettingsToAudio(a, baseVolume); }
 
 // ✅ Wenn Sound Settings sich ändern: auf alle Audio-Reusen anwenden
 useEffect(() => {
@@ -2029,8 +1949,8 @@ function ensureEndAudio() {
   registerGlobalAudio(a);
 
   // initial settings
-  applySettingsToAudio(a, 0.9);
-  applyAudioSettings(a, 0.9);
+  applySettingsToAudio(a, 0.8);
+  applyAudioSettings(a, 0.8);
 
   endAudioRef.current = a;
   return a;
@@ -2168,23 +2088,7 @@ useEffect(() => {
     winAudioRef.current = null;
   };
 }, []);
-useEffect(() => {
-  applyAudioSettings(battleAudioRef.current, 0.35);
-  applyAudioSettings(winAudioRef.current, 0.9);
-  applyAudioSettings(startAudioRef.current, 0.9);
-  applyAudioSettings(endAudioRef.current, 0.9);
-}, [soundMuted, soundVolume]);
 
-useEffect(() => {
-  function onAudioChanged() {
-    // wenn ESC Menü etwas ändert: auf ALLE globalen audios anwenden
-    const reg = getAudioRegistry();
-    reg.forEach((a) => applySettingsToAudio(a, 1));
-  }
-
-  window.addEventListener("appAudioSettingsChanged", onAudioChanged);
-  return () => window.removeEventListener("appAudioSettingsChanged", onAudioChanged);
-}, []);
 useEffect(() => {
   // ✅ wenn man die Draft-Seite verlässt (z.B. Pokémon Info öffnen), alles stoppen
   return () => {
@@ -2238,6 +2142,7 @@ function getAudioCtx() {
 
 // Leiser Tick (jede Sekunde während Timer läuft)
 function playTick() {
+  if (soundMuted || soundVolume===0) return;
   const ctx = getAudioCtx();
   if (!ctx) return;
 
@@ -2251,7 +2156,7 @@ function playTick() {
 
     // kurzes "clicky" envelope
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(0.035, t0 + 0.005);
+    g.gain.exponentialRampToValueAtTime(Math.max(.0001,.035*soundVolume/100), t0 + 0.005);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.06);
 
     o.connect(g);
@@ -2266,7 +2171,7 @@ function playTick() {
 
 // Cooler Beep für die letzten 5 Sekunden (kleine 2-Ton Kombi)
 function playFinalBeep(secLeft) {
-  if (soundMuted) return;
+  if (soundMuted || soundVolume===0) return;
   const ctx = getAudioCtx();
   if (!ctx) return;
 
@@ -2293,7 +2198,7 @@ function playFinalBeep(secLeft) {
     o.frequency.exponentialRampToValueAtTime(baseFreq * 1.25, t0 + 0.1);
 
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(volume, t0 + 0.015);
+    g.gain.exponentialRampToValueAtTime(Math.max(.0001,volume*soundVolume/100), t0 + 0.015);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
 
     o.connect(g);
@@ -2307,7 +2212,7 @@ function playFinalBeep(secLeft) {
 }
 // 🎉 Fröhlicher Win-Sound (Pokemon-Style)
 function playWinSound() {
-  if (soundMuted) return;
+  if (soundMuted || soundVolume===0) return;
   const ctx = getAudioCtx();
   if (!ctx) return;
 
@@ -2323,7 +2228,7 @@ function playWinSound() {
       o.frequency.setValueAtTime(freq, t0 + i * 0.08);
 
       g.gain.setValueAtTime(0.0001, t0 + i * 0.08);
-      g.gain.exponentialRampToValueAtTime(0.12, t0 + i * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(Math.max(.0001,.12*soundVolume/100), t0 + i * 0.08 + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.08 + 0.18);
 
       o.connect(g);
@@ -5923,11 +5828,7 @@ function teamTitle(tid) {
                   max={100}
                   step={1}
                   value={soundVolume}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    setSoundVolume(v);
-                    localStorage.setItem("versusSoundVolume", String(v));
-                  }}
+                  onChange={(e) => setMasterVolume(e.target.value)}
                   className="vs-vol"
                   style={{ width: draftIsCompact ? 92 : 120 }}
                 />
@@ -7216,6 +7117,7 @@ if (!showDraftedAsIs) {
         </section>
       )}
 
+      <DraftChat key={roomId} roomId={roomId} room={room} playerId={myPlayerId}/>
       {/* ✅ NEW: Type/Analysis modal (works in auction/results; safe everywhere) */}
       <TypeModal
         open={typeModalOpen}
