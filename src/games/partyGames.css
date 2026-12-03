@@ -252,3 +252,18 @@ html.memory-round-active,body.memory-round-active,body.memory-round-active #root
 .memory-fit-page .memory-arena{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(64px,24%);width:100%;min-height:0}
 .memory-fit-page .memory-board-space{grid-column:1/-1;grid-row:1}
 }
+
+/* Guess Who: shared lobby, replay and compact room-code controls. */
+.party-room-copy{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.party-panel .party-room-copy button{font-size:.76rem;padding:5px 10px!important;white-space:nowrap;min-height:30px}
+.party-room-copy strong{user-select:all;letter-spacing:.06em}
+.guess-round-lobby{margin:16px auto}
+.guess-round-lobby h2,.guess-result h2{text-align:center;margin:0 0 8px}
+.guess-lobby-players{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.guess-lobby-players>div{display:grid;gap:5px;padding:14px;border:1px solid #405575;border-radius:12px;background:#17263b;min-width:0}
+.guess-lobby-players strong{overflow-wrap:anywhere;color:#eaf2ff}
+.guess-lobby-players small{color:#a9bad1;font-size:.8rem}
+.guess-result{max-width:680px;margin:22px auto;padding:24px 16px}
+.guess-round-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px auto 0;max-width:440px}
+.guess-result p:empty{display:none}
+@media(max-width:480px){.guess-round-actions{grid-template-columns:1fr}.guess-lobby-players>div{padding:10px}.party-room-copy{font-size:.75rem}}
