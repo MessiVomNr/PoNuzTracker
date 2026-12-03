@@ -1399,7 +1399,7 @@ useEffect(() => {
 
   const goals=draftGoals(settings);
   const goalKey=goals.join(",");
-  const bstMode=goals.includes("bst"),hasGoals=goals.length>0;
+  const bstMode=goals.includes("bst"),hasGoals=goals.length>0,showBst=bstMode||goals.includes("lowBst");
   const goalSummary=hasGoals?DRAFT_GOALS.filter(([key])=>goals.includes(key)).map(([,label])=>label).join(" · "):"Normaler Team-Draft";
   const resultKeys=JSON.stringify(phase==="results"&&goals.some(g=>g!=="count")?[...new Set(Object.values(draft.teams||{}).flatMap(team=>(team||[]).map(bstPokemonKey)))].sort():[]);
   const [bstResult,setBstResult]=useState(null),[bstRetry,setBstRetry]=useState(0);
@@ -5445,12 +5445,12 @@ function teamTitle(tid) {
                 </>
               )}
 
-              <Row label="Spielziele">
-                <div style={{display:"grid",gap:8}}>
+              <div style={{display:"grid",gap:8}}><strong>Spielziele</strong>
+                <div style={{display:"grid",gap:8}}> 
                   <label style={{display:"flex",gap:8,alignItems:"center"}}><input type="checkbox" checked={!hasGoals} onChange={()=>updateSettings({winGoals:[],winCondition:"classic"})}/> Klassisch – ohne Wertung</label>
                   {DRAFT_GOALS.map(([key,label])=><label key={key} style={{display:"flex",gap:8,alignItems:"center"}}><input type="checkbox" checked={goals.includes(key)} onChange={()=>{const next=goals.includes(key)?goals.filter(g=>g!==key):[...goals,key];updateSettings({winGoals:next,winCondition:next.includes("bst")?"bst":"classic"});}}/> {label}</label>)}
                 </div>
-              </Row>
+              </div>
               {hasGoals&&<div style={lobbyHint}>Mehrere Ziele sind kombinierbar und werden einzeln gewertet. Gleichstände teilen den Sieg. Leere Teams sind nicht gewinnberechtigt. Dualtypen zählen zu beiden Typen.</div>}
               <Row label="Pokémon-Formen">
                 <select
@@ -7060,7 +7060,7 @@ if (!showDraftedAsIs) {
                     <div style={{ fontWeight: 900 }}>{bstMode&&resultTotals&&bstRanking.complete?bstRow.rank+". ":""}{teamTitle(tid)}{bstWinner?" · Sieger":""}</div>
                     <div style={{ fontWeight: 900, opacity: 0.9 }}>{money}€ übrig</div>
                   </div>
-{bstMode&&<div style={{fontSize:20,fontWeight:950,marginTop:8,color:bstWinner?"#f5d477":"#a6c7ff"}}>Gesamt-BST: {resultTotals&&bstRow?.total!=null?bstRow.total.toLocaleString("de-DE"):"–"}</div>}
+{showBst&&<div style={{fontSize:20,fontWeight:950,marginTop:8,color:bstWinner?"#f5d477":"#a6c7ff"}}>Gesamt-BST: {resultTotals&&bstRow?.total!=null?bstRow.total.toLocaleString("de-DE"):"–"}</div>}
 {botInfo && (
   <div style={{ opacity: 0.85, fontSize: 12, marginTop: 2 }}>
     Bot: <b>{botInfo.diff}</b> — Verhalten: <b>{botInfo.b1Text}</b>
@@ -7095,7 +7095,7 @@ if (!showDraftedAsIs) {
             Gedraftet · {price}€
           </div>
         </div>
-        {bstMode&&<strong style={{whiteSpace:"nowrap",color:"#a6c7ff"}}>{resultTotals?.[bstPokemonKey(p)]??"–"} BST</strong>}
+        {showBst&&<strong style={{whiteSpace:"nowrap",color:"#a6c7ff"}}>{resultTotals?.[bstPokemonKey(p)]??"–"} BST</strong>}
       </div>
     );
   })
