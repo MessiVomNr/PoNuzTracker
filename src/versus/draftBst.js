@@ -14,7 +14,8 @@ export async function loadDraftBaseStats(key){
  const request=(async()=>{
    const response=await fetch("https://pokeapi.co/api/v2/pokemon/"+encodeURIComponent(key),{signal:typeof AbortSignal!=="undefined"&&AbortSignal.timeout?AbortSignal.timeout(12000):undefined});
    if(!response.ok)throw Error("Basiswerte nicht verfügbar");
-   return parseBaseStats(await response.json());
+   const data=await response.json();
+   return {...parseBaseStats(data),types:(data.types||[]).map(t=>t.type.name),image:data.sprites?.other?.["official-artwork"]?.front_default||data.sprites?.front_default||null};
  })();
  cache.set(key,request);
  try{return await request;}catch(e){cache.delete(key);throw e;}
