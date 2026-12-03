@@ -36,6 +36,31 @@ import {
   selectDark,
   checkboxStyle
 } from "./DuoVersusAuction.styles";
+const draftSpriteRoot = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon";
+function draftArtworkCandidates(pokemon, formArtwork) {
+  const id = Number(pokemon?.dexId);
+  if (!id) return [];
+  const baseSprite = dexIdToImageUrl(id);
+  const official = spriteId => draftSpriteRoot + "/other/official-artwork/" + spriteId + ".png";
+  const home = spriteId => draftSpriteRoot + "/other/home/" + spriteId + ".png";
+  if (pokemon.formKey) {
+    // Preserve the actual Mega form; never replace it silently with the base species.
+    const sources = [formArtwork, pokemon.imageUrl].filter(url => url && url !== baseSprite && url !== official(id) && url !== home(id));
+    const formIds = sources.map(url => String(url).match(/\/(\d+)\.png(?:\?.*)?$/)?.[1]).filter(x => x && Number(x) !== id);
+    return [...new Set([...formIds.map(official), ...sources, ...formIds.map(home)])];
+  }
+  return [...new Set([official(id), home(id), pokemon.imageUrl, baseSprite].filter(Boolean))];
+}
+function DraftArtworkImage({sources, alt, style}) {
+  const [index, setIndex] = useState(0);
+  return sources[index]
+    ? <img src={sources[index]} alt={alt} style={style} onError={() => setIndex(i => i + 1)} draggable={false}/>
+    : <span role="img" aria-label={alt+": Bild nicht verfügbar"} style={{display:"grid",placeItems:"center",minHeight:56,color:"#a9bad1",fontSize:12,textAlign:"center"}}>Bild nicht verfügbar</span>;
+}
+function DraftArtwork({pokemon, formArtwork, alt, style}) {
+  const sources = draftArtworkCandidates(pokemon, formArtwork);
+  return <DraftArtworkImage key={sources.join("|")} sources={sources} alt={alt} style={style}/>;
+}
 function normalizeBehavior(v) {
   return String(v || "none").trim().toLowerCase();
 }
@@ -6386,16 +6411,16 @@ function teamTitle(tid) {
 
                 {/* RIGHT: Pokémon + info (centered) */}
                 <div style={auctionPokemonSideStyle}>
-                  <div style={{ ...pokeHeroWrap, width: "100%", maxWidth: 320, justifySelf: "center" }}>
+                  <div style={{ ...pokeHeroWrap, width: "100%", maxWidth: 360, justifySelf: "center" }}>
                     <button
                       style={pokeHeroBtn}
                       onClick={() => openPokemonDetails(displayPokemon.dexId)}
                       title="Pokémon-Details öffnen"
                     >
-                      <img
-                        src={displayPokemon.imageUrl || dexIdToImageUrl(displayPokemon.dexId)}
+                      <DraftArtwork
+                        pokemon={displayPokemon}
+                        formArtwork={megaImgMap?.[displayPokemon.formKey]}
                         alt={displayPokemon.name || getPokemonName(displayPokemon.dexId)}
-                        onError={(e) => { const fallback = dexIdToImageUrl(displayPokemon.dexId); if (e.currentTarget.getAttribute("src") !== fallback) e.currentTarget.src = fallback; }}
                         style={pokeHeroImg}
                       />
                     </button>
@@ -6512,7 +6537,7 @@ function teamTitle(tid) {
   const isMega = !!p.formKey;
 
   const Arrow = ({ label }) => (
-    <div style={{ display: "grid", justifyItems: "center", minWidth: 90 }}>
+    <div style={{ display: "grid", justifyItems: "center", minWidth: 48, maxWidth: 100 }}>
       <div style={{ opacity: 0.7, fontWeight: 900 }}>→</div>
       <div style={{ fontSize: 11, opacity: 0.85, textAlign: "center" }}>{label}</div>
     </div>
@@ -6525,15 +6550,11 @@ function teamTitle(tid) {
 
       {/* genau 1 Karte pro Item */}
       <button style={evoCardBtn} onClick={() => openPokemonDetails(p.dexId)} title="Pokémon-Details öffnen">
-        <img
-          src={
-  p.formKey
-    ? (megaImgMap?.[p.formKey] || p.imageUrl || dexIdToImageUrl(p.dexId))
-    : (p.imageUrl || dexIdToImageUrl(p.dexId))
-}
-
+        <DraftArtwork
+          pokemon={p}
+          formArtwork={megaEvoImgMap?.[p.formKey] || megaImgMap?.[p.formKey]}
           alt={name}
-          style={{ width: 56, height: 56, imageRendering: "pixelated" }}
+          style={{ width: "clamp(64px, 6vw, 92px)", height: "clamp(64px, 6vw, 92px)", objectFit: "contain", imageRendering: "auto", filter: "drop-shadow(0 5px 8px rgba(0,0,0,0.4))" }}
         />
         <div style={{ fontSize: 13, fontWeight: 900 }}>{name}</div>
         <div style={{ fontSize: 11, opacity: 0.75 }}>#{p.dexId}</div>
@@ -6677,13 +6698,7 @@ function teamTitle(tid) {
                           }}
                           title={hasMyBid ? `Dein Gebot: ${myBlindBid?.amount || 0}€` : "Auf dieses Pokémon bieten"}
                         >
-                          <img
-                            src={p.imageUrl || dexIdToImageUrl(p.dexId)}
-                            alt={p.name}
-                            width={64}
-                            height={64}
-                            style={{ imageRendering: "pixelated" }}
-                          />
+                          <DraftArtwork pokemon={p} formArtwork={megaImgMap?.[p.formKey]} alt={p.name || getPokemonName(p.dexId)} style={{width:72,height:72,maxWidth:"100%",objectFit:"contain",imageRendering:"auto"}}/>
                           <div style={{ fontWeight: 900, fontSize: 12, textAlign: "center" }}>{p.name}</div>
                           <div style={{ opacity: 0.75, fontSize: 11 }}>#{p.dexId}</div>
                           {hasMyBid && (
@@ -6901,13 +6916,7 @@ function teamTitle(tid) {
                       style={revealResultCardStyle}
                     >
                       <button style={imgBtn} onClick={() => openPokemonDetails(poke.dexId)} title="Pokémon-Details öffnen">
-                        <img
-                          src={poke.imageUrl || dexIdToImageUrl(poke.dexId)}
-                          alt={poke.name || getPokemonName(poke.dexId)}
-                          width={86}
-                          height={86}
-                          style={{ imageRendering: "pixelated" }}
-                        />
+                        <DraftArtwork pokemon={poke} formArtwork={megaImgMap?.[poke.formKey]} alt={poke.name || getPokemonName(poke.dexId)} style={{width:100,height:100,maxWidth:"100%",objectFit:"contain",imageRendering:"auto"}}/>
                       </button>
 
                       <div>
