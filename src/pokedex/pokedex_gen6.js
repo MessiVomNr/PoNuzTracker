@@ -1,3 +1,4 @@
+// German species names, National Pokédex IDs; source: PokeAPI pokemon_species_names.csv (language 6).
 export const pokedexGen6 = {
   "pokedex650": "Igamaro",
   "pokedex651": "Igastarnish",
@@ -23,7 +24,7 @@ export const pokedexGen6 = {
   "pokedex671": "Florges",
   "pokedex672": "Mähikel",
   "pokedex673": "Chevrumm",
-  "pokedex674": "Pam‑Pam",
+  "pokedex674": "Pam-Pam",
   "pokedex675": "Pandagro",
   "pokedex676": "Coiffwaff",
   "pokedex677": "Psiau",
@@ -70,5 +71,5 @@ export const pokedexGen6 = {
   "pokedex718": "Zygarde",
   "pokedex719": "Diancie",
   "pokedex720": "Hoopa",
-  "pokedex721": "Volcanion"
+  "pokedex721": "Volcanion",
 };

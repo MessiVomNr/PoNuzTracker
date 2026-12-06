@@ -106,5 +106,4 @@ export const pokedexGen4 = {
   "pokedex491": "Darkrai",
   "pokedex492": "Shaymin",
   "pokedex493": "Arceus",
-  "pokedex494": "Victini",
 };
