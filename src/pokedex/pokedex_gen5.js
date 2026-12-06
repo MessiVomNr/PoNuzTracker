@@ -1,4 +1,6 @@
+// German species names, National Pokédex IDs; source: PokeAPI pokemon_species_names.csv (language 6).
 export const pokedexGen5 = {
+  "pokedex494": "Victini",
   "pokedex495": "Serpifeu",
   "pokedex496": "Efoserp",
   "pokedex497": "Serpiroyal",
@@ -123,8 +125,8 @@ export const pokedexGen5 = {
   "pokedex616": "Schnuthelm",
   "pokedex617": "Hydragil",
   "pokedex618": "Flunschlik",
-  "pokedex619": "Lin‑Fu",
-  "pokedex620": "Wie‑Shu",
+  "pokedex619": "Lin-Fu",
+  "pokedex620": "Wie-Shu",
   "pokedex621": "Shardrago",
   "pokedex622": "Golbit",
   "pokedex623": "Golgantes",
@@ -153,5 +155,5 @@ export const pokedexGen5 = {
   "pokedex646": "Kyurem",
   "pokedex647": "Keldeo",
   "pokedex648": "Meloetta",
-  "pokedex649": "Genesect"
+  "pokedex649": "Genesect",
 };
