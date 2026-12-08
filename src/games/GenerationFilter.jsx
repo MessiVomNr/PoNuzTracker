@@ -50,7 +50,7 @@ export function GenerationStarter({ gen, group }) {
   );
 }
 
-export function GenerationFilter({ generations, onToggle, onOnly, onAll, onClear, title = "Generationen" }) {
+export function GenerationFilter({ generations, onToggle, onOnly, onAll, onClear, requireOne = false, title = "Generationen" }) {
   const starterGroup = React.useContext(StarterGroupContext);
   return (
     <div className="trainer-generation-filter">
@@ -58,7 +58,7 @@ export function GenerationFilter({ generations, onToggle, onOnly, onAll, onClear
         <strong>{title}</strong>
         <div className="trainer-generation-header-actions">
           <button type="button" onClick={onAll}>Alle</button>
-          <button type="button" onClick={onClear}>Keine</button>
+          {!requireOne&&<button type="button" onClick={onClear}>Keine</button>}
         </div>
       </div>
       <div className="trainer-generation-list">
@@ -69,7 +69,8 @@ export function GenerationFilter({ generations, onToggle, onOnly, onAll, onClear
               <button
                 type="button" className="trainer-generation-toggle"
                 aria-pressed={active}
-                onClick={() => onToggle(gen)}
+                disabled={requireOne&&active&&generations.length===1}
+                onClick={() => {if(!requireOne||!active||generations.length>1)onToggle(gen);}}
               >
                 <GenerationStarter gen={gen} group={starterGroup} />
                 <span className="trainer-generation-label">Gen {gen}</span>
