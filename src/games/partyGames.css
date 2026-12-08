@@ -294,3 +294,11 @@ html.memory-round-active,body.memory-round-active,body.memory-round-active #root
 @keyframes memory-result-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:520px){.memory-results-page .party-panel{padding:12px!important}.memory-result-actions{grid-template-columns:1fr}.memory-result-row{padding:8px 10px;gap:8px}.memory-result-hero{padding:16px 8px}.memory-result-trophy{width:64px}}
 @media(prefers-reduced-motion:reduce){.memory-results{animation:none}}
+
+.party-setup .extra-settings{margin:0;width:100%;box-sizing:border-box}
+.extra-settings>summary{cursor:pointer;display:flex;align-items:center;gap:8px;flex-wrap:wrap;list-style:none;padding:4px 0}
+.extra-settings>summary::-webkit-details-marker{display:none}
+.extra-settings>summary::before{content:"";width:7px;height:7px;border-right:2px solid #a6c7ff;border-bottom:2px solid #a6c7ff;transform:rotate(-45deg);margin-right:5px;transition:transform .15s}
+.extra-settings[open]>summary::before{transform:rotate(45deg)}
+.extra-settings>summary small{margin-left:auto;color:#a9bad1;font-weight:500;max-width:100%;overflow-wrap:anywhere}
+.extra-settings-content{display:grid;gap:12px;padding-top:14px}
