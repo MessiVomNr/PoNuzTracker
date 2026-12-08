@@ -90,20 +90,43 @@ export function rouletteAction(s,p,a){
  return {...s,teams,jokers,notice:JOKERS.find(([k])=>k===a.key)[1]+": "+nameOf(card.id),event:{card,notice:JOKERS.find(([k])=>k===a.key)[1],seq:(s.event?.seq||0)+1}};
 }
 export function fleetSizes(count){return [4,3,2,5,2].slice(0,count);}
-export function fleetSpecs(config){const lengths=config.fleetLengths?.length===config.fleetCount?config.fleetLengths:fleetSizes(config.fleetCount);return lengths.map((length,i)=>({length,shape:length>=3&&config.fleetShapes?.[i]==="corner"?"corner":"straight"}));}
+export function shapeOptions(length){return ["straight",...(length>=3?["corner"]:[]),...(length>=4?["tee","zigzag","block"]:[]),...(length===5?["cross","u","stairs"]:[])];}
+export function shapeOffsets(length,shape){
+ if(!shapeOptions(length).includes(shape))shape="straight";
+ if(shape==="corner")return Array.from({length},(_,i)=>i===length-1?[length-2,1]:[i,0]);
+ if(shape==="tee")return length===4?[[0,0],[1,0],[2,0],[1,1]]:[[0,0],[1,0],[2,0],[1,1],[1,2]];
+ if(shape==="zigzag")return length===4?[[0,0],[1,0],[1,1],[2,1]]:[[0,0],[1,0],[1,1],[2,1],[3,1]];
+ if(shape==="block")return length===4?[[0,0],[1,0],[0,1],[1,1]]:[[0,0],[1,0],[0,1],[1,1],[0,2]];
+ if(shape==="cross")return [[1,0],[0,1],[1,1],[2,1],[1,2]];
+ if(shape==="u")return [[0,0],[2,0],[0,1],[1,1],[2,1]];
+ if(shape==="stairs")return [[0,0],[1,0],[1,1],[2,1],[2,2]];
+ return Array.from({length},(_,i)=>[i,0]);
+}
+export function fleetSpecs(config){const lengths=config.fleetLengths?.length===config.fleetCount?config.fleetLengths:fleetSizes(config.fleetCount);return lengths.map((length,i)=>({length,shape:shapeOptions(length).includes(config.fleetShapes?.[i])?config.fleetShapes[i]:"straight"}));}
 export function cellsFor(start,length,rotation,size,shape="straight"){
  if(!Number.isInteger(start)||start<0||start>=size*size||!Number.isInteger(length)||length<2||length>5)return [];
- const rot=typeof rotation==="boolean"?Number(rotation):((Number(rotation)||0)%4+4)%4;
- const offsets=Array.from({length},(_,i)=>shape==="corner"&&length>=3&&i>=length-1?[length-2,1]:[i,0]).map(([x,y])=>rot===0?[x,y]:rot===1?[-y,x]:rot===2?[-x,-y]:[y,-x]);
+ const rot=((Number(rotation)||0)%4+4)%4;
+ const offsets=shapeOffsets(length,shape).map(([x,y])=>rot===0?[x,y]:rot===1?[-y,x]:rot===2?[-x,-y]:[y,-x]);
  const minX=Math.min(...offsets.map(p=>p[0])),minY=Math.min(...offsets.map(p=>p[1]));
  const x=start%size,y=Math.floor(start/size);
  const coords=offsets.map(([dx,dy])=>[x+dx-minX,y+dy-minY]);
  return coords.every(([a,b])=>a>=0&&b>=0&&a<size&&b<size)?coords.map(([a,b])=>b*size+a):[];
 }
+export function moveFleetCells(cells,from,to,size){
+ if(!cells.includes(from)||!Number.isInteger(to)||to<0||to>=size*size)return [];
+ const dx=to%size-from%size,dy=Math.floor(to/size)-Math.floor(from/size);
+ const coords=cells.map(c=>[c%size+dx,Math.floor(c/size)+dy]);
+ return coords.every(([x,y])=>x>=0&&x<size&&y>=0&&y<size)?coords.map(([x,y])=>y*size+x):[];
+}
+export function rotateFleetCells(cells,size){
+ const xs=cells.map(c=>c%size),ys=cells.map(c=>Math.floor(c/size)),x=Math.min(...xs),y=Math.min(...ys),h=Math.max(...ys)-y;
+ const coords=cells.map(c=>[x+h-(Math.floor(c/size)-y),y+c%size-x]);
+ return coords.every(([a,b])=>a>=0&&a<size&&b>=0&&b<size)?coords.map(([a,b])=>b*size+a):[];
+}
 export function fitsFleet(cells,fleet,size,noTouch=false){const used=fleet.flat();return cells.length>0&&cells.every(c=>!used.some(u=>u===c||noTouch&&Math.abs(u%size-c%size)<=1&&Math.abs(Math.floor(u/size)-Math.floor(c/size))<=1));}
 export function makeFleet(size=8,count=3,config={fleetCount:count}){
  const specs=fleetSpecs(config);
- for(let attempt=0;attempt<120;attempt++){const ships=[];for(const spec of specs){const options=[];for(let i=0;i<size*size;i++)for(let rot=0;rot<(spec.shape==="corner"?4:2);rot++){const cells=cellsFor(i,spec.length,rot,size,spec.shape);if(fitsFleet(cells,ships,size,config.noTouch))options.push(cells);}if(!options.length)break;ships.push(shuffle(options)[0]);}if(ships.length===count)return ships;}
+ for(let attempt=0;attempt<120;attempt++){const ships=[];for(const spec of specs){const options=[];for(let i=0;i<size*size;i++)for(let rot=0;rot<4;rot++){const cells=cellsFor(i,spec.length,rot,size,spec.shape);if(fitsFleet(cells,ships,size,config.noTouch))options.push(cells);}if(!options.length)break;ships.push(shuffle(options)[0]);}if(ships.length===count)return ships;}
  throw Error("Flotte passt nicht auf das Spielfeld. Wähle ein größeres Feld oder erlaube Berührungen.");
 }
 export function createShips(ids,config){return {kind:"ships",phase:"place",turn:0,n:2,config,ids,fleets:[[],[]],ready:[],shots:[[],[]],event:null,notice:"",winner:null};}
@@ -113,6 +136,8 @@ export function shipAction(s,p,a){
   const fleets=s.fleets.map(f=>f.map(c=>[...c]));
   if(a.type==="random")fleets[p]=makeFleet(size,fleetCount,s.config);
   else if(a.type==="undo")fleets[p].pop();
+  else if(a.type==="clear")fleets[p]=[];
+  else if(a.type==="move"||a.type==="rotate"){const index=a.index,old=fleets[p][index];if(!old)return s;const cells=a.type==="move"?moveFleetCells(old,a.from,a.to,size):rotateFleetCells(old,size);if(!fitsFleet(cells,fleets[p].filter((_,i)=>i!==index),size,s.config.noTouch))return s;fleets[p][index]=cells;}
   else if(a.type==="place"){const spec=fleetSpecs(s.config)[fleets[p].length];if(!spec)return s;const cells=cellsFor(a.cell,spec.length,a.rotation??a.vertical,size,spec.shape);if(!fitsFleet(cells,fleets[p],size,s.config.noTouch))return s;fleets[p].push(cells);}
   else if(a.type==="ready"&&fleets[p].length===fleetCount){const ready=[...s.ready,p];return {...s,ready,turn:ready.length===2?0:1-p,phase:ready.length===2?"play":"place"};}else return s;
   return {...s,fleets};
