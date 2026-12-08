@@ -63,7 +63,7 @@ export default function PartyGames({kind}){
  const [gens,setGens]=useState(GENS),[count,setCount]=useState(guess?24:8),[mode,setMode]=useState("pair");
  const [playerCount,setPlayerCount]=useState(2),[playerNames,setPlayerNames]=useState(["","","",""]);
  const [layout,setLayout]=useState("5x4"),[onlineAction,setOnlineAction]=useState("create");
- const [online,setOnline]=useState(false),[code,setCode]=useState(""),[room,setRoom]=useState(""),[uid,setUid]=useState("");
+ const [online,setOnline]=useState(true),[code,setCode]=useState(""),[room,setRoom]=useState(""),[uid,setUid]=useState("");
  const [state,setState]=useState(null),[error,setError]=useState(""),[busy,setBusy]=useState(false),[copied,setCopied]=useState(false);
  const [secret,setSecret]=useState(null),[hidden,setHidden]=useState([]),[question,setQuestion]=useState(""),[pick,setPick]=useState(null);
  const [reveal,setReveal]=useState(false),[localSecrets,setLocalSecrets]=useState([]),[handoff,setHandoff]=useState(false);
@@ -194,16 +194,18 @@ export default function PartyGames({kind}){
  <header className="party-compact-header"><button className="compact-back" onClick={()=>{if(guess&&state?.phase==="finished"){backToGuessLobby();}else if(state||room){reset();}else nav("/games");}} aria-label={guess&&state?.phase==="finished"?"Zurück zur Lobby":state||room?"Zurück zu den Einstellungen":"Zurück zu den Spielen"}><span aria-hidden="true">←</span> Zurück</button><h1>{guess?"Wer ist es?":"Pokémon Memory"}</h1></header>
  {error&&<p role="alert" className="party-error">{error}</p>}
  {!state&&!room&&<div className="party-setup">
- <div className="party-segments" aria-label="Spielmodus">{[false,true].map(value=><button key={String(value)} aria-pressed={online===value} onClick={()=>setOnline(value)}>{value?"Online":"Lokal"}</button>)}</div>
+ <div className="party-segments" aria-label="Spielmodus">{[true,false].map(value=><button key={String(value)} aria-pressed={online===value} onClick={()=>setOnline(value)}>{value?"Online":"Lokal"}</button>)}</div>
  {online&&<div className="party-segments secondary"><button aria-pressed={onlineAction==="create"} onClick={()=>setOnlineAction("create")}>Raum erstellen</button><button aria-pressed={onlineAction==="join"} onClick={()=>setOnlineAction("join")}>Beitreten</button></div>}
  {online&&onlineAction==="join"?<div className="party-setup-fields">{<label>Dein Name<input maxLength={20} value={playerNames[0]} onChange={e=>setPlayerNames(n=>n.map((v,i)=>i===0?e.target.value:v))} placeholder="Dein Name"/></label>}<label>Raumcode<input placeholder="8-stelliger Code" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} maxLength={8}/></label><button className="party-primary" disabled={busy||code.trim().length!==8} onClick={()=>start(true)}>Beitreten</button></div>:<>
- <div className="party-setup-fields">
+ {online&&<div className="party-name-fields">{Array.from({length:1},(_,i)=><label key={i}>{online?"Dein Name":"Spieler "+(i+1)}<input maxLength={20} placeholder={"Spieler "+(i+1)} value={playerNames[i]} onChange={e=>setPlayerNames(n=>n.map((v,j)=>j===i?e.target.value:v))}/></label>)}</div>}
+ <details className="party-gen-settings extra-settings"><summary>Spieleinstellungen</summary><div className="extra-settings-content"> <div className="party-setup-fields">
  {!guess&&<label>Spieler<PartySelect label="Spieleranzahl" value={playerCount} onChange={setPlayerCount} options={[2,3,4].map(n=>({value:n,label:n+" Spieler"}))}/></label>}
  {!guess&&<label>Kartenmodus<PartySelect label="Kartenmodus" value={mode} onChange={next=>{setMode(next);if(!gridsFor(next).some(([x,y])=>x+"x"+y===layout))setLayout("6x4");}} options={[{value:"pair",label:"2er – gleiche Pokémon"},{value:"evolution",label:"3er – Entwicklungen"},{value:"parts",label:"3er – Bildausschnitte"}]}/></label>}
  {guess?<label>Pokémon<PartySelect label="Pokémon" value={count} onChange={setCount} options={[12,18,24,30,36,48].map(n=>({value:n,label:String(n)}))}/></label>:<label>Spielfeld<PartySelect label="Spielfeld" value={layout} onChange={setLayout} options={gridsFor(mode).map(([x,y])=>({value:x+"x"+y,label:x+" × "+y+" · "+x*y+" Karten"}))}/></label>}
  </div>
- {<div className="party-name-fields">{Array.from({length:online?1:guess?2:playerCount},(_,i)=><label key={i}>{online?"Dein Name":"Spieler "+(i+1)}<input maxLength={20} placeholder={"Spieler "+(i+1)} value={playerNames[i]} onChange={e=>setPlayerNames(n=>n.map((v,j)=>j===i?e.target.value:v))}/></label>)}</div>}
- <details className="party-gen-settings"><summary>Generationen · {gens.length===9?"Alle":gens.length?gens.join(", "):"Keine"}</summary><GenerationFilter generations={gens} onToggle={g=>setGens(a=>a.includes(g)?a.filter(x=>x!==g):[...a,g])} onOnly={g=>setGens([g])} onAll={()=>setGens(GENS)} onClear={()=>setGens([])}/></details>
+
+ <details className="party-gen-settings"><summary>Generationen · {gens.length===9?"Alle":gens.length?gens.join(", "):"Keine"}</summary><GenerationFilter generations={gens} onToggle={g=>setGens(a=>a.includes(g)?a.length===1?a:a.filter(x=>x!==g):[...a,g])} onOnly={g=>setGens([g])} onAll={()=>setGens(GENS)} requireOne/></details>
+ {!online&&<div className="party-name-fields">{Array.from({length:online?1:guess?2:playerCount},(_,i)=><label key={i}>{online?"Dein Name":"Spieler "+(i+1)}<input maxLength={20} placeholder={"Spieler "+(i+1)} value={playerNames[i]} onChange={e=>setPlayerNames(n=>n.map((v,j)=>j===i?e.target.value:v))}/></label>)}</div>}</div></details>
  <button className="party-primary party-start" disabled={busy||!gens.length} onClick={()=>{setLocalHidden([[],[]]);start();}}>{online?"Raum erstellen":"Spiel starten"}</button></>}
  </div>}
  {room&&<div className="party-room compact-room party-room-copy"><span>Raumcode: <strong>{room}</strong> · {state?.players?.length||0}/{state?.playerCount||2} Spieler</span><button type="button" onClick={copyRoom}>{copied?"Kopiert ✓":"Code kopieren"}</button></div>}
@@ -211,7 +213,7 @@ export default function PartyGames({kind}){
  <h2>Lobby</h2><div className="guess-lobby-players">{[0,1].map(i=><div key={i}><strong>{playerName(state,i)}</strong><small>{online?(state.players?.[i]?"Verbunden":"Wartet auf Beitritt"):"Bereit"}</small></div>)}</div>
  {isGuessHost?<><div className="party-setup-fields"><label>Pokémon<PartySelect label="Pokémon" value={count} onChange={setCount} options={[12,18,24,30,36,48].map(n=>({value:n,label:String(n)}))}/></label></div>
  {!online&&<div className="party-name-fields">{[0,1].map(i=><label key={i}>Spieler {i+1}<input maxLength={20} value={playerNames[i]} onChange={e=>setPlayerNames(n=>n.map((v,j)=>j===i?e.target.value:v))}/></label>)}</div>}
- <details className="party-gen-settings"><summary>Generationen · {gens.length===9?"Alle":gens.length?gens.join(", "):"Keine"}</summary><GenerationFilter generations={gens} onToggle={g=>setGens(a=>a.includes(g)?a.filter(x=>x!==g):[...a,g])} onOnly={g=>setGens([g])} onAll={()=>setGens(GENS)} onClear={()=>setGens([])}/></details>
+ <details className="party-gen-settings"><summary>Generationen · {gens.length===9?"Alle":gens.length?gens.join(", "):"Keine"}</summary><GenerationFilter generations={gens} onToggle={g=>setGens(a=>a.includes(g)?a.length===1?a:a.filter(x=>x!==g):[...a,g])} onOnly={g=>setGens([g])} onAll={()=>setGens(GENS)} requireOne/></details>
  <button className="party-primary party-start" disabled={waiting||!gens.length} onClick={startGuessFromLobby}>{waiting?"Warte auf Mitspieler …":"Neue Runde starten"}</button></>:<p>Warte, bis {playerName(state,0)} die nächste Runde startet.</p>}
  <button type="button" onClick={reset}>Lobby verlassen</button>
  </div>:waiting?<p>Warte auf weitere Spieler …</p>:memoryFinished?<MemoryResults state={state} online={online} player={player} onRematch={()=>{if(online){change(s=>voteMemoryRematch(s,player));}else{try{setState(newMemoryRound(state));setError("");}catch(e){setError(e.message);}}}} onExit={reset}/>:!guess?<><div className="memory-turn-status" role="status"><strong>{memoryStatus(state)}</strong>{online&&<small>Du: {playerName(state,player)}</small>}</div>
