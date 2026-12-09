@@ -1,0 +1,34 @@
+body button.pnt-bot-guide-trigger{font:inherit;font-weight:750;color:#c9e8ff;border:1px solid #536e8a;background:#1a2c43;border-radius:9px;padding:9px 14px;cursor:pointer}
+.pnt-bot-guide{box-sizing:border-box;width:min(940px,calc(100vw - 24px));max-height:90dvh;padding:0;border:1px solid #49617e;border-radius:18px;background:#142236;color:#eef6ff;overflow:hidden;box-shadow:0 20px 70px #0009;font-family:inherit;text-align:left}
+.pnt-bot-guide[open]{display:flex;flex-direction:column}
+.pnt-bot-guide::backdrop{background:#020817b8;backdrop-filter:blur(4px)}
+.pnt-bot-guide *{box-sizing:border-box}
+.pnt-bot-guide-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:20px 22px;border-bottom:1px solid #354c65}
+.pnt-bot-guide-kicker{color:#7ee2bd;font-size:10px;font-weight:800;letter-spacing:1.6px}
+.pnt-bot-guide-header h2{margin:6px 0;font-size:24px;color:#f1f7ff;text-shadow:none}
+.pnt-bot-guide-header p{margin:0;color:#b8cce1;font-size:13px}
+.pnt-bot-guide-body{padding:18px 22px;overflow:auto;min-height:0;overscroll-behavior:contain}
+body .pnt-bot-guide button{appearance:none;display:inline-flex;justify-content:center;align-items:center;margin:0;padding:9px 12px;border:1px solid #435b77;border-radius:9px;min-width:0;min-height:0;background:#20354e;color:#eef6ff;font:inherit;font-size:13px;font-weight:700;cursor:pointer;box-shadow:none;transform:none}
+body .pnt-bot-guide button:hover{background:#294561;transform:none}
+body .pnt-bot-guide button[aria-pressed=true]{background:#235044;border-color:#65d9ad;color:#e5fff2}
+.pnt-bot-guide button:focus-visible,.pnt-bot-guide input:focus-visible{outline:2px solid #79d8ec;outline-offset:2px}
+.pnt-bot-guide-intro{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.pnt-bot-guide-intro>div{background:#102039;border:1px solid #364d69;border-radius:12px;padding:13px}
+.pnt-bot-guide-intro strong{color:#a6d9fc;font-size:15px}
+.pnt-bot-guide-intro>div+div strong{color:#b6e8d0}
+.pnt-bot-guide-intro p,.pnt-bot-guide-grid p,.pnt-bot-guide-note p{font-size:13px;line-height:1.55;color:#c0cfe0;margin:6px 0 0}
+.pnt-bot-guide-tabs{display:flex;gap:8px;margin-bottom:12px}
+.pnt-bot-guide-tabs button{flex:1}
+body .pnt-bot-guide input.pnt-bot-guide-search{width:100%;padding:11px 12px;border:1px solid #435b77;border-radius:9px;background:#0d192a;color:#eef6ff;font:inherit;font-size:14px;margin:0 0 10px}
+.pnt-bot-guide-filters{display:flex;flex-wrap:wrap;gap:6px}
+.pnt-bot-guide-count{font-size:12px;color:#aabed4;line-height:1.6;margin:13px 0}
+.pnt-bot-guide-group{margin:18px 0}
+.pnt-bot-guide-group-heading{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin:0 0 9px}
+.pnt-bot-guide-group-heading h3{margin:0;color:#e6f4ff;font-size:17px;text-shadow:none}
+.pnt-bot-guide-group-heading span{font-size:12px;color:#a5bad2}
+.pnt-bot-guide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pnt-bot-guide-grid article{padding:12px;border:1px solid #364d69;border-radius:11px;background:#1b2e45}
+.pnt-bot-guide-grid h4{margin:0;color:#aee8ce;font-size:14px;text-shadow:none}
+.pnt-bot-guide-note{background:#102039;border:1px solid #3c6174;border-radius:12px;padding:13px;margin:16px 0 0}
+.pnt-bot-guide footer{display:flex;justify-content:flex-end;padding:12px 22px;border-top:1px solid #354c65}
+@media(max-width:600px){.pnt-bot-guide-header,.pnt-bot-guide-body,.pnt-bot-guide footer{padding:12px}.pnt-bot-guide-grid,.pnt-bot-guide-intro{grid-template-columns:1fr}.pnt-bot-guide-header h2{font-size:19px}}
