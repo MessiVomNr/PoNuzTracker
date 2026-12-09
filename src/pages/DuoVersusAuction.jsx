@@ -5442,6 +5442,7 @@ function teamTitle(tid) {
               </div>
             </div>
 
+            <DraftBotGuide buttonStyle={btnGhostSmall} initialGoal={goalOf(settings)} defaultMode="side"/>
             <button type="button" style={modalCloseButton} onClick={() => setTeamModal(null)}>
               Schließen
             </button>
