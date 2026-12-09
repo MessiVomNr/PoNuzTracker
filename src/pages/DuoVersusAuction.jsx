@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {readAudioSettings,publishAudioSettings,subscribeAudioSettings} from "../utils/audioSettings";
 import DraftChat from "../components/DraftChat";
+import {GOAL_BOTS,goalOf,lowLimits,teamCap,eligibleToBid,forcedBlinds,voluntaryAllowed,behaviorPool,resolveConfigs,goalBotPlan} from "../versus/draftBotPolicies";
 import {bstPokemonKey,loadDraftBaseStats,rankBstTeams} from "../versus/draftBst";
 import {DRAFT_GOALS,draftGoals,rankDraftGoal,loadDraftGoalData,filterFinalForms} from "../versus/draftGoals";
 import {getTypeLabel} from "../games/typeTrainerData";
@@ -553,6 +554,7 @@ const DEFAULT_HOST_SETTINGS = {
   secondsPerBid: 10,
   botCount: 0,
   botsConfig: [],
+  lowBstMin: 4, lowBstMax: 6, forcedBlindAmount: 100, forcedBlindEnabled: true, allowBotDuplicates: true, hideRandomBots: true, botDebug: false,
 
   // Auktionsart
   auctionMode: AUCTION_MODES.CLASSIC,
@@ -1398,6 +1400,10 @@ useEffect(() => {
   };
 
   const goals=draftGoals(settings);
+  const activeBotPool=behaviorPool(settings,BOT_BEHAVIORS);
+  const [liveGoalData,setLiveGoalData]=useState({});
+  const liveGoalKeys=JSON.stringify(phase==="auction"&&goals.length&&goals[0]!=="count"?[...new Set([...Object.values(draft.teams||{}).flat(),...getRoundOptionsFromDraft(draft)].filter(Boolean).map(bstPokemonKey))].sort():[]);
+  useEffect(()=>{let alive=true;const keys=JSON.parse(liveGoalKeys);if(keys.length)loadDraftGoalData(keys).then(data=>{if(alive)setLiveGoalData(data);});else setLiveGoalData({});return()=>{alive=false;};},[liveGoalKeys]);
   const goalKey=goals.join(",");
   const bstMode=goals.includes("bst"),hasGoals=goals.length>0,showBst=bstMode||goals.includes("lowBst");
   const goalSummary=hasGoals?DRAFT_GOALS.filter(([key])=>goals.includes(key)).map(([,label])=>label).join(" · "):"Normaler Team-Draft";
@@ -1614,6 +1620,7 @@ const teamIds = useMemo(() => {
     draft?.current?.dexId,
     draft?.current?.formKey,
     JSON.stringify((currentOptions || []).map((p) => getPokemonAuctionKey(p))),
+  liveGoalData,
   ]);
 
   const myBlindBid = myTeamId ? draft?.blindBids?.[myTeamId] || null : null;
@@ -2645,6 +2652,7 @@ const initial = {
     if (!meIsHost) return;
 
     const nextSettings = { ...settings, ...partial };
+    if(goalOf(nextSettings)!==goalOf(settings)){nextSettings.allowedBotBehaviors=null;nextSettings.botsConfig=(nextSettings.botsConfig||[]).map(b=>({...b,behavior1:"zufall",behavior2:"zufall"}));}
       // ✅ merken wie bei Namen (nur lokal, pro Gerät)
   saveHostSettingsToLS(nextSettings);
   // ✅ wenn botCount verändert wurde: botsConfig passend machen
@@ -2655,7 +2663,7 @@ if (cfg.length > cnt) {
   cfg = cfg.slice(0, cnt);
 } else if (cfg.length < cnt) {
   const missing = cnt - cfg.length;
-  const extra = generateBotConfigs(missing, Date.now());
+  const extra = generateBotConfigs(cnt, Date.now()).slice(cnt-missing);
   // ids/names bleiben stabil durch botEngine-fix (#1..)
   cfg = [...cfg, ...extra];
 }
@@ -2884,39 +2892,10 @@ let botConfigs = Array.from({ length: finalBotCount }, (_, i) => {
 
 // ✅ Defaults: standardmäßig VeryHard + 2x Zufall (wie du wolltest)
 //    WICHTIG: Diese Version bleibt für UI/Lobby-Anzeige erhalten.
-const botConfigsLobby = botConfigs.map((c) => ({
-  ...c,
-  difficulty: String(c?.difficulty || "veryhard"),
-  behavior1:
-    String(c?.behavior1 || "zufall") === "none"
-      ? "zufall"
-      : String(c?.behavior1 || "zufall"),
-  behavior2:
-    String(c?.behavior2 || "zufall") === "none"
-      ? "zufall"
-      : String(c?.behavior2 || "zufall"),
-}));
-
-function pickRandomBehavior(exclude = []) {
-  const pool = (BOT_BEHAVIORS || [])
-    .map((v) => String(v))
-    .filter((v) => v && v !== "none" && v !== "zufall" && !exclude.includes(v));
-  if (!pool.length) return "none";
-  return pool[Math.floor(Math.random() * pool.length)];
-}
-
-// ✅ Draft-intern: "zufall" auflösen – aber NICHT in settings speichern!
-const botConfigsResolved = botConfigsLobby.map((b) => {
-  let b1 = String(b.behavior1 || "none");
-  let b2 = String(b.behavior2 || "none");
-
-  if (b1 === "zufall") b1 = pickRandomBehavior();
-  if (b2 === "zufall") b2 = pickRandomBehavior([b1]);
-
-  return { ...b, behavior1: b1, behavior2: b2 };
-});
-
-
+const botConfigsLobby = botConfigs.map(c=>({...c,difficulty:c.difficulty||"veryhard",behavior1:c.behavior1||"zufall",behavior2:c.behavior2||"zufall"}));
+let botConfigsResolved;
+try { botConfigsResolved=resolveConfigs(botConfigsLobby,settings,BOT_BEHAVIORS); }
+catch(e){window.alert(e.message);return;}
 
 // ✅ TeamIds für alle Teams
 const localTeamIds = Array.from({ length: totalTeams }, (_, i) => teamIdFor(i));
@@ -2952,6 +2931,7 @@ bots = bots.map((b) => ({
 // ✅ Settings-Werte sicher auslesen (verhindert "is not defined" + sorgt für Defaults)
 const budgetPerTeam = Number(settings?.budgetPerTeam ?? 1000);
 const totalPokemon = Number(settings?.totalPokemon ?? 10);
+if(goalOf(settings)==="lowBst"&&(totalPokemon*(getAuctionMode(settings)===AUCTION_MODES.BLIND_MULTI?Number(settings.blindMultiCount||3):1)<lowLimits(settings).min*localTeamIds.length||budgetPerTeam<lowLimits(settings).min*100)){window.alert("Zu wenige Auktionen oder zu wenig Budget für die Mindestteamgröße.");return;}
 const secondsPerBid = Number(settings?.secondsPerBid ?? 30);
 // ✅ Teams + Budgets initialisieren
 const budgets = {};
@@ -2999,7 +2979,9 @@ if (auctionModeStart === AUCTION_MODES.BLIND_MULTI) {
 // ✅ Blind-Modi: Bots geben schon beim Start der Runde ein verdecktes Gebot ab.
 // Das fixt besonders Runde 1, weil wir nicht erst auf einen späteren useEffect warten müssen.
 const initialBlindBids = {};
-if (startsBlind && currentOptions.length) {
+const initialForced=settings.forcedBlindEnabled!==false?forcedBlinds({teamIds:localTeamIds,budgets,teams},settings,currentOptions,getPokemonAuctionKey,Math.floor(Math.random()*localTeamIds.length)):{bids:{},cursor:0};
+const firstForced=Object.values(initialForced.bids)[0];
+if (startsBlind && currentOptions.length && goalOf(settings)==="classic" && settings.forcedBlindEnabled===false) {
   const nowMs = Date.now();
   const picksLeftAtStart = Math.max(1, totalPokemon);
   const isFinalAtStart = auctionModeStart === AUCTION_MODES.BLIND_MULTI
@@ -3052,6 +3034,7 @@ if (startsBlind && currentOptions.length) {
         auctionMode: auctionModeStart,
         winCondition: bstMode?"bst":"classic",
         winGoals: draftGoals(settings),
+        lowBstMin:lowLimits(settings).min,lowBstMax:lowLimits(settings).max,forcedBlindAmount:Number(settings.forcedBlindAmount)||100,forcedBlindEnabled:settings.forcedBlindEnabled!==false,allowBotDuplicates:settings.allowBotDuplicates!==false,allowedBotBehaviors:settings.allowedBotBehaviors||null,hideRandomBots:settings.hideRandomBots!==false,botDebug:!!settings.botDebug,
         finalFormsOnly: !!settings.finalFormsOnly,
         blindMultiCount,
         blindMultiLoserCompensation: !!settings.blindMultiLoserCompensation,
@@ -3070,6 +3053,7 @@ if (startsBlind && currentOptions.length) {
         current,
         currentOptions,
         blindBids: initialBlindBids,
+        forcedBids:initialForced.bids,blindCursor:initialForced.cursor,
         blindReveal: null,
         teamIds: localTeamIds,
         budgets,
@@ -3078,12 +3062,12 @@ if (startsBlind && currentOptions.length) {
         pool,
         poolIndex,
         totalPokemon,
-        highestBid: 0,
-        highestTeamId: null,
-        hasStarted: startsBlind && !!current,
+        highestBid: !startsBlind?firstForced?.amount||0:0,
+        highestTeamId: !startsBlind?firstForced?.teamId||null:null,
+        hasStarted: !!current&&(startsBlind||!!firstForced),
         bannedDexIds: [],
       },
-      "versus.auction.timer": { running: startsBlind && !!current, paused: false, remaining: secondsPerBid },
+      "versus.auction.timer": { running: !!current&&(startsBlind||!!firstForced), paused: false, remaining: secondsPerBid },
       "versus.auction.updatedAt": serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -3119,6 +3103,7 @@ const secondsPerBid = Math.max(5, clampInt(settings.secondsPerBid, 5, 60));
   auctionMode: getAuctionMode(settings),
   winCondition: bstMode?"bst":"classic",
         winGoals: draftGoals(settings),
+        lowBstMin:lowLimits(settings).min,lowBstMax:lowLimits(settings).max,forcedBlindAmount:Number(settings.forcedBlindAmount)||100,forcedBlindEnabled:settings.forcedBlindEnabled!==false,allowBotDuplicates:settings.allowBotDuplicates!==false,allowedBotBehaviors:settings.allowedBotBehaviors||null,hideRandomBots:settings.hideRandomBots!==false,botDebug:!!settings.botDebug,
         finalFormsOnly: !!settings.finalFormsOnly,
   blindMultiCount: clampInt(settings?.blindMultiCount ?? 3, 2, 6),
   blindMultiLoserCompensation: !!settings.blindMultiLoserCompensation,
@@ -3245,7 +3230,7 @@ const secondsPerBid = Math.max(5, clampInt(settings.secondsPerBid, 5, 60));
 
       const budgetsHere = d.budgets || {};
       const budget = budgetsHere[myTeamId] ?? 0;
-      if (amt > budget) return;
+      if (!eligibleToBid(d,s,myTeamId)||amt > budget||d.highestTeamId===myTeamId) return;
 
       const highestBid = d.highestBid ?? 0;
       if (amt <= highestBid) return;
@@ -3299,7 +3284,7 @@ const secondsPerBid = Math.max(5, clampInt(settings.secondsPerBid, 5, 60));
 
       const budgetsHere = d.budgets || {};
       const budget = budgetsHere[myTeamId] ?? 0;
-      if (amt > budget) return;
+      if (amt > budget||!voluntaryAllowed(d,s,myTeamId,optionKey,amt)) return;
 
       const secondsPerBid = clampInt(s.secondsPerBid ?? 10, 5, 60);
       const timerHere = a.timer || {};
@@ -3426,6 +3411,7 @@ const onlyBotsMode = humansInTeams.length === 0;
 
     const budgetsHere = d.budgets || {};
     const budget = budgetsHere[botTeamId] ?? 0;
+    if(!eligibleToBid(d,s,botTeamId))return;
 
     const highestBid = d.highestBid ?? 0;
     const highestTeamId = d.highestTeamId ?? null;
@@ -3482,7 +3468,7 @@ async function placeBotBlindBid(botTeamId, amountRaw, optionKeyRaw = null) {
 
     const budgetsHere = d.budgets || {};
     const budget = budgetsHere[botTeamId] ?? 0;
-    if (amt > budget) return;
+    if (amt > budget||!voluntaryAllowed(d,s,botTeamId,optionKey,amt)) return;
 
     const secondsPerBid = clampInt(s.secondsPerBid ?? 10, 5, 60);
     const timerHere = a.timer || {};
@@ -3582,6 +3568,7 @@ function makeSmartBotBidAmount({ bot, budgetRaw, poke, highestBidRaw = 0, highes
 }
 
 function makeSimpleBlindBotBidAmount(bot, budgetRaw, poke) {
+  if(goalOf(settings)!=="classic")return goalBotPlan({bot,draft,settings,poke,data:liveGoalData,blind:true}).bid;
   const picksLeft = Math.max(
     1,
     Number(draft?.totalPokemon ?? 0) - Number(draft?.auctionCountDone ?? 0)
@@ -3602,6 +3589,7 @@ function makeSimpleBlindBotBidAmount(bot, budgetRaw, poke) {
 }
 
 function scorePokemonForBotChoice(bot, poke) {
+  if(goalOf(settings)!=="classic")return goalBotPlan({bot,draft,settings,poke,data:liveGoalData,blind:true}).score;
   const flags = getSpecialFlags(Number(poke?.dexId || 0), { isMega: !!poke?.formKey });
   const diff = String(bot?.difficulty || "normal").toLowerCase();
 
@@ -3667,7 +3655,7 @@ useEffect(() => {
   // Dadurch bieten Bots auch in Runde 1 zuverlässig.
   const missingBots = bots.filter((bot) => {
     const budget = Number(draft?.budgets?.[bot.teamId] ?? 0);
-    if (budget < 100) return false;
+    if (budget < 100||!eligibleToBid(draft,settings,bot.teamId)) return false;
     return !blindBids?.[bot.teamId];
   });
 
@@ -3872,7 +3860,7 @@ useEffect(() => {
   );
 
   // key verhindert Spam bei gleichen states
-  const key = `${draft.current.dexId}|hb${hb}|ht${ht}|left${picksLeft}|hs${draft.hasStarted ? 1 : 0}`;
+  const key = `${draft.current.dexId}|hb${hb}|ht${ht}|left${picksLeft}|hs${draft.hasStarted ? 1 : 0}|data${Object.keys(liveGoalData).join(",")}`;
   if (lastBotReactKeyRef.current === key) return;
   lastBotReactKeyRef.current = key;
 
@@ -3986,6 +3974,13 @@ const evoMaxTotal = (() => {
 const candidates = [];
 for (const b of bots) {
   const myBudget = Number(draft.budgets?.[b.teamId] ?? 0);
+  if(!eligibleToBid(draft,settings,b.teamId))continue;
+  if(goalOf(settings)!=="classic"){
+    const plan=goalBotPlan({bot:b,draft,settings,poke:draft.current,data:liveGoalData,highestBid:hb,highestTeamId:ht});
+    if(settings.botDebug)console.debug("[Draft Bot]",b.name,plan);
+    if(plan.bid>hb)candidates.push({teamId:b.teamId,bid:plan.bid,budget:myBudget});
+    continue;
+  }
 
 // =======================
 // 🌍 MARKET AVERAGE PRICE (improved)
@@ -4032,18 +4027,7 @@ const avgPrice = totalBudgetRemaining / remainingMons;
     myTeamSize: (draft.teams?.[b.teamId] ?? []).length,
   });
 
-  const aggressiveBid = makeSmartBotBidAmount({
-    bot: b,
-    budgetRaw: myBudget,
-    poke: draft.current,
-    highestBidRaw: hb,
-    highestTeamId: ht,
-    picksLeftRaw: picksLeft,
-    isFinalRound: picksLeft <= 1,
-    isBlind: false,
-  });
-
-  const bid = Math.max(Number(suggestedBid || 0), Number(aggressiveBid || 0));
+  const bid = Number(suggestedBid || 0);
 
   if (bid && bid > hb) {
     candidates.push({ teamId: b.teamId, bid, budget: myBudget });
@@ -4171,6 +4155,7 @@ if (opening) {
   JSON.stringify(activePlayers || []),
   JSON.stringify(teamOwners || {}),
   settings?.participants,
+  liveGoalData,
 ]);
 
   // ===== Host-only timer tick + award =====
@@ -4227,7 +4212,8 @@ if (opening) {
       return;
     }
 
-    const bidsObj = d.blindBids || {};
+    const bidsObj = {...(d.blindBids||{})};
+    for(const f of Object.values(d.forcedBids||{})){const v=bidsObj[f.teamId];if(!v||v.optionKey!==f.optionKey||v.amount<f.amount)bidsObj["forced:"+f.optionKey]=f;}
     const budgetsNow = d.budgets || {};
     const optionKeys = options.map((p) => getPokemonAuctionKey(p)).filter(Boolean);
     const singleOptionKey = optionKeys[0] || "";
@@ -4251,7 +4237,7 @@ if (opening) {
             optionKey: resolvedOptionKey,
             amount,
             updatedAtMs: Number(b?.updatedAtMs || 0),
-            valid: !!teamId && amount >= 100 && amount <= budget,
+            valid: !!teamId && amount >= 100 && amount <= budget && eligibleToBid(d,s,teamId),
           };
         })
         .filter((b) => {
@@ -4434,7 +4420,7 @@ if (opening) {
       for (const w of awardedPokemon) {
         const curBudget = Number(budgets?.[w.teamId] ?? 0);
         const price = Number(w.price || 0);
-        if (curBudget < price) continue;
+        if (curBudget < price || (teams[w.teamId]||[]).length>=teamCap(s)) continue;
 
         budgets[w.teamId] = Math.max(0, curBudget - price);
 
@@ -4541,7 +4527,8 @@ if (opening) {
       // ✅ Auch nach dem Reveal direkt wieder Bot-Gebote vorbereiten.
       // Falls der useEffect einmal zu spät kommt, sind Bots trotzdem sofort in der Runde.
       const nextBlindBids = {};
-      if (nextOptions.length) {
+      const nextForced=(a.settings||settings).forcedBlindEnabled!==false?forcedBlinds(d,a.settings||settings,nextOptions,getPokemonAuctionKey,d.blindCursor||0):{bids:{},cursor:0};
+      if (nextOptions.length && goalOf(a.settings||settings)==="classic" && (a.settings||settings).forcedBlindEnabled===false) {
         const botsHere = Array.isArray(d?.bots) ? d.bots : [];
         const budgetsHere = d?.budgets || {};
         const nextDone = Number(reveal.nextAuctionCount ?? d.auctionCountDone ?? 0);
@@ -4593,6 +4580,7 @@ if (opening) {
           current: reveal.nextCurrent || null,
           currentOptions: nextOptions,
           blindBids: nextBlindBids,
+          forcedBids:nextForced.bids,blindCursor:nextForced.cursor,
           blindReveal: null,
           hasStarted: true,
           highestBid: 0,
@@ -4688,7 +4676,7 @@ if (opening) {
 
           const nextAuctionCount = (d2.auctionCountDone ?? 0) + 1;
           const totalPokemon = d2.totalPokemon ?? s2.totalPokemon ?? 12;
-          const done = nextAuctionCount >= totalPokemon;
+          const done = nextAuctionCount >= totalPokemon || !(d2.teamIds||[]).some(tid=>eligibleToBid({budgets,teams},s2,tid));
 
           const pool = d2.pool || [];
           const startIdx = (d2.poolIndex ?? 0) + 1;
@@ -4721,6 +4709,8 @@ if (opening) {
           }
 
           const secondsPerBid = clampInt(s2.secondsPerBid ?? 10, 5, 60);
+          const nextForced=s2.forcedBlindEnabled!==false?forcedBlinds({...d2,budgets,teams},s2,[nextCurrent],getPokemonAuctionKey,d2.blindCursor||0):{bids:{},cursor:0};
+          const nextBlind=Object.values(nextForced.bids)[0];
 
           tx.update(roomRef, {
             "versus.auction.draft": {
@@ -4732,12 +4722,12 @@ if (opening) {
               poolIndex: nextIndex,
               current: nextCurrent,
               currentOptions: nextCurrent ? [nextCurrent] : [],
-              blindBids: {},
-              hasStarted: false,
-              highestBid: 0,
-              highestTeamId: null,
+              blindBids: {},forcedBids:nextForced.bids,blindCursor:nextForced.cursor,
+              hasStarted: !!nextBlind,
+              highestBid: nextBlind?.amount||0,
+              highestTeamId: nextBlind?.teamId||null,
             },
-            "versus.auction.timer": { running: false, paused: false, remaining: secondsPerBid },
+            "versus.auction.timer": { running: !!nextBlind, paused: false, remaining: secondsPerBid },
             "versus.auction.updatedAt": serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
@@ -5445,13 +5435,16 @@ function teamTitle(tid) {
                 </>
               )}
 
-              <div style={{display:"grid",gap:8}}><strong>Spielziele</strong>
-                <div style={{display:"grid",gap:8}}> 
-                  <label style={{display:"flex",gap:8,alignItems:"center"}}><input type="checkbox" checked={!hasGoals} onChange={()=>updateSettings({winGoals:[],winCondition:"classic"})}/> Klassisch – ohne Wertung</label>
-                  {DRAFT_GOALS.map(([key,label])=><label key={key} style={{display:"flex",gap:8,alignItems:"center"}}><input type="checkbox" checked={goals.includes(key)} onChange={()=>{const next=goals.includes(key)?goals.filter(g=>g!==key):[...goals,key];updateSettings({winGoals:next,winCondition:next.includes("bst")?"bst":"classic"});}}/> {label}</label>)}
-                </div>
-              </div>
-              {hasGoals&&<div style={lobbyHint}>Mehrere Ziele sind kombinierbar und werden einzeln gewertet. Gleichstände teilen den Sieg. Leere Teams sind nicht gewinnberechtigt. Dualtypen zählen zu beiden Typen.</div>}
+              <Row label="Spielziel"><select style={selectDark} value={goalOf(settings)} onChange={e=>updateSettings({winGoals:e.target.value==="classic"?[]:[e.target.value],winCondition:e.target.value==="bst"?"bst":"classic"})}><option value="classic">Klassisch – ohne Wertung</option>{DRAFT_GOALS.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></Row>
+              {goalOf(settings)==="lowBst"&&<><Row label="Mindestens Pokémon"><input style={input} type="number" min={1} max={30} value={lowLimits(settings).min} onChange={e=>{const n=Math.max(1,Math.min(30,Number(e.target.value)||1));updateSettings({lowBstMin:n,lowBstMax:Math.max(n,lowLimits(settings).max)});}}/></Row><Row label="Maximal Pokémon"><input style={input} type="number" min={lowLimits(settings).min} max={30} value={lowLimits(settings).max} onChange={e=>updateSettings({lowBstMax:Math.max(lowLimits(settings).min,Math.min(30,Number(e.target.value)||1))})}/></Row></>}
+              <label><input type="checkbox" checked={settings.forcedBlindEnabled!==false} onChange={e=>updateSettings({forcedBlindEnabled:e.target.checked})}/> Rotierender Pflichtblind</label>
+              {settings.forcedBlindEnabled!==false&&<Row label="Pflichtblind (€)"><input style={input} type="number" min={100} step={100} value={settings.forcedBlindAmount||100} onChange={e=>updateSettings({forcedBlindAmount:Math.max(100,Number(e.target.value)||100)})}/></Row>}
+              <details><summary>Erlaubte Bot-Persönlichkeiten ({activeBotPool.length})</summary>
+              <button style={btnGhostSmall} onClick={()=>updateSettings({allowedBotBehaviors:null})}>Alle</button> <button style={btnGhostSmall} onClick={()=>updateSettings({allowedBotBehaviors:[]})}>Keine</button>
+              {(GOAL_BOTS[goalOf(settings)]||BOT_BEHAVIORS.filter(x=>x!=="none"&&x!=="zufall")).map(x=><label key={x} style={{display:"block"}}><input type="checkbox" checked={activeBotPool.includes(x)} onChange={e=>updateSettings({allowedBotBehaviors:e.target.checked?[...activeBotPool,x]:activeBotPool.filter(y=>y!==x)})}/> {x}</label>)}
+              <label style={{display:"block"}}><input type="checkbox" checked={settings.allowBotDuplicates!==false} onChange={e=>updateSettings({allowBotDuplicates:e.target.checked})}/> Doppelte Persönlichkeiten erlauben</label>
+              <label style={{display:"block"}}><input type="checkbox" checked={settings.hideRandomBots!==false} onChange={e=>updateSettings({hideRandomBots:e.target.checked})}/> Zufall erst am Ende aufdecken</label>
+              <label style={{display:"block"}}><input type="checkbox" checked={!!settings.botDebug} onChange={e=>updateSettings({botDebug:e.target.checked})}/> Bot-Debug (Browser-Konsole)</label></details>
               <Row label="Pokémon-Formen">
                 <select
                   value={settings.finalFormsOnly?"finalOnly":settings.baseFormsOnly ? "baseOnly" : "allKeep"}
@@ -5674,7 +5667,7 @@ function teamTitle(tid) {
                       onChange={(e) => updateLobbyBotConfig(info.botCfgIdx, { behavior1: e.target.value })}
                       style={selectDark}
                     >
-                      {(BOT_BEHAVIORS || []).map((opt) => (
+                      {["zufall","none",...activeBotPool].map((opt) => (
                         <option key={opt} value={opt} style={selectOption}>
                           {opt}
                         </option>
@@ -5692,7 +5685,7 @@ function teamTitle(tid) {
                         opacity: (botCfgSafe.difficulty || "normal") === "veryhard" ? 1 : 0.55,
                       }}
                     >
-                      {(BOT_BEHAVIORS || []).map((opt) => (
+                      {["zufall","none",...activeBotPool].map((opt) => (
                         <option key={opt} value={opt} style={selectOption}>
                           {opt}
                         </option>
@@ -6986,11 +6979,11 @@ function teamTitle(tid) {
           </div>
 
           {hasGoals?<div style={{display:"grid",gap:12,margin:"12px 0"}}>
-            {goals.map(goal=>{const ranking=rankDraftGoal(goal,draft.teamIds||[],draft.teams,resultData||{});return <div key={goal} style={{display:"grid",gap:8,padding:16,borderRadius:14,background:"#17263b",border:"1px solid #405575"}}>
+            {goals.map(goal=>{const ranking=rankDraftGoal(goal,draft.teamIds||[],draft.teams,resultData||{},settings);return <div key={goal} style={{display:"grid",gap:8,padding:16,borderRadius:14,background:"#17263b",border:"1px solid #405575"}}>
               <strong>{DRAFT_GOALS.find(([key])=>key===goal)?.[1]}</strong>
               {goal!=="count"&&!resultData?<span>Pokémon-Daten werden geladen …</span>:!ranking.complete?<div>Daten fehlen. <button style={btnGhostSmall} onClick={()=>setBstRetry(v=>v+1)}>Erneut laden</button></div>:<>
                 <div style={{fontWeight:950,fontSize:20,color:"#f5d477"}}>{ranking.winners.length?ranking.winners.map(teamTitle).join(" & ")+" gewinnt"+(ranking.winners.length>1?" gemeinsam":"")+"!":"Keine gewerteten Teams"}</div>
-                {ranking.rows.map(row=><div key={row.tid} style={{display:"flex",justifyContent:"space-between",gap:10,padding:8,borderRadius:8,background:ranking.winners.includes(row.tid)?"#574722":"#101b2b"}}><span>{teamTitle(row.tid)}{row.bestType.length?" · "+row.bestType.map(getTypeLabel).join(", "):""}</span><b>{row.eligible?row.value.toLocaleString("de-DE"):"–"}{goal==="bst"||goal==="lowBst"?" BST":""}</b></div>)}
+                {ranking.rows.map(row=><div key={row.tid} style={{display:"flex",justifyContent:"space-between",gap:10,padding:8,borderRadius:8,background:ranking.winners.includes(row.tid)?"#574722":"#101b2b"}}><span>{teamTitle(row.tid)}{row.bestType.length?" · "+row.bestType.map(getTypeLabel).join(", "):""}</span><b>{row.eligible?row.value.toLocaleString("de-DE",{maximumFractionDigits:2}):"Nicht gewertet"}{goal==="bst"||goal==="lowBst"?" BST":""}</b></div>)}
               </>}
             </div>;})}
           </div>:<div style={{ opacity: 0.85, marginBottom: 10 }}>Jetzt kann jeder sein Team in der ROM nachbauen.</div>}
