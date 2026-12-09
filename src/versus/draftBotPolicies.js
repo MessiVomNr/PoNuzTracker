@@ -31,12 +31,17 @@ export function forcedBlinds(d,s,options,keyOf,start=0){
  }
  return {bids,cursor};
 }
-export function voluntaryAllowed(d,s,tid,key,amount){
- if(!eligibleToBid(d,s,tid))return false;
+// The same bounds drive the controls, bots and transaction validation.
+export function voluntaryBounds(d,s,tid,key){
+ if(!eligibleToBid(d,s,tid))return {min:100,max:0};
  const obligations=Object.values(d.forcedBids||{}).filter(b=>b.teamId===tid&&b.optionKey!==key);
- return amount>=100&&amount%100===0&&amount>=Number(d.forcedBids?.[key]?.teamId===tid?d.forcedBids[key].amount:0)
- &&amount+obligations.reduce((a,b)=>a+b.amount,0)<=Number(d.budgets?.[tid]||0)
- &&(d.teams?.[tid]||[]).length+obligations.length<teamCap(s);
+ const min=Math.max(100,Number(d.forcedBids?.[key]?.teamId===tid?d.forcedBids[key].amount:0));
+ const max=(d.teams?.[tid]||[]).length+obligations.length>=teamCap(s)?0:Math.floor((Number(d.budgets?.[tid]||0)-obligations.reduce((a,b)=>a+b.amount,0))/100)*100;
+ return {min,max:Math.max(0,max)};
+}
+export function voluntaryAllowed(d,s,tid,key,amount){
+ const {min,max}=voluntaryBounds(d,s,tid,key);
+ return Number.isFinite(amount)&&amount%100===0&&amount>=min&&amount<=max;
 }
 export function behaviorPool(s,classic){
  const pool=GOAL_BOTS[goalOf(s)]||classic.filter(x=>x!=="none"&&x!=="zufall");
