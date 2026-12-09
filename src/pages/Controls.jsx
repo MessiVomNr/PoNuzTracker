@@ -1,4 +1,3 @@
-import DraftBotGuide from "../versus/DraftBotGuide";
 // src/pages/Controls.jsx
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -272,7 +271,6 @@ export default function Controls() {
           <button style={tab === "draft" ? tabBtnActive : tabBtn} onClick={() => setTab("draft")}>
             Draft
           </button>
-          <DraftBotGuide buttonStyle={tabBtn}/>
           <button style={tab === "games" ? tabBtnActive : tabBtn} onClick={() => setTab("games")}>
             Games
           </button>
@@ -305,6 +303,13 @@ export default function Controls() {
             value={general.openTeamCompare}
             conflict={conflicts["general.openTeamCompare"]}
             onChange={(v) => setHotkeyChecked("general", "openTeamCompare", v)}
+          />
+
+          <Row
+            title={labelHotkey("general", "openBotGuide")}
+            value={general.openBotGuide}
+            conflict={conflicts["general.openBotGuide"]}
+            onChange={(v) => setHotkeyChecked("general", "openBotGuide", v)}
           />
 
           {/* ✅ Level-Cap Hotkeys (K/L default, aber bindbar) */}
