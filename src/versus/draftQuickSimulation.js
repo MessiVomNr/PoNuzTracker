@@ -24,7 +24,7 @@ export async function simulateDraft({initial,settings,data:initialData,nextOptio
    if(goalOf(settings)!=="classic")return goalBotPlan({bot,draft:d,settings,poke:p,data,highestBid,highestTeamId,blind,rng});
    const evoMaxTotal=Math.max(data[statsKey(p)]?.total||0,...familyIds(p.dexId).map(id=>data[String(id)]?.total||0));
    const bid=Number(decideBotBid({bot,returnCap:bot.bidBehavior!==undefined,myBudget:d.budgets[bot.teamId],highestBid,highestTeamId,highestTeamBudget:d.budgets[highestTeamId]||0,minBidIncrement:100,specialFlags:specialFlags(p),picksLeft:left,avgPrice,evoMaxTotal,remainingSec,myTeamSize:d.teams[bot.teamId].length,totalRounds:d.totalPokemon,activeTeamCount:active,blind,rng})||0);
-   return {bid,cap:bid,score:evoMaxTotal};
+   return {bid:!blind&&bot.bidBehavior!==undefined?Math.min(bid,highestBid+200):bid,cap:bid,score:evoMaxTotal};
   }
   let awards=[],compensations=[];
   if(blind){
