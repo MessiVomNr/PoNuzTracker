@@ -1,7 +1,7 @@
 export function runDraftBotTests(P,E,G,iterations=100){
  let assertions=0;
  const assert=(condition,message)=>{assertions++;if(!condition)throw Error(message);};
- const {GOAL_BOTS,goalBotPlan,forcedBlinds,voluntaryAllowed,resolveConfigs,optionKeyOf,eligibleToBid}=P;
+ const {GOAL_BOTS,goalBotPlan,forcedBlinds,voluntaryAllowed,voluntaryBounds,resolveConfigs,optionKeyOf,eligibleToBid}=P;
  let seed=12345678;
  const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  const ids=["a","b","c","d","e","f","g","h"];
@@ -45,6 +45,11 @@ export function runDraftBotTests(P,E,G,iterations=100){
  assert(voluntaryAllowed(multi,s,"a","dex:1",100),"Can match own obligation");
  assert(!voluntaryAllowed(multi,s,"a","dex:1",200),"Cannot overspend other forced bids");
  assert(!voluntaryAllowed(multi,s,"a","dex:99",100),"Cannot exceed roster cap");
+ const boundsDraft={teamIds:["a","b"],budgets:{a:1000,b:1000},teams:{a:[],b:[]},forcedBids:{"dex:1":{teamId:"a",optionKey:"dex:1",amount:300},"dex:2":{teamId:"a",optionKey:"dex:2",amount:500}}};
+ const bounds=[voluntaryBounds(boundsDraft,{},"a","dex:1"),voluntaryBounds(boundsDraft,{},"a","dex:3"),voluntaryBounds(boundsDraft,{winGoals:["lowBst"],lowBstMin:1,lowBstMax:2},"a","dex:3")];
+ assert(bounds[0].min===300&&bounds[0].max===500,"Upgrade respects other reserved blind");
+ assert(bounds[1].min===100&&bounds[1].max===200,"All-in uses only unreserved budget");
+ assert(bounds[2].max===0,"No unreserved team slot");
  for(const [goal,pool] of Object.entries(GOAL_BOTS)){
   for(const name of pool){
    const state=fixture(["a","b"]);state.budgets.a=500;
