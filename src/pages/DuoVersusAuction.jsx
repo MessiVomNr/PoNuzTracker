@@ -3030,7 +3030,7 @@ const firstForced=Object.values(initialForced.bids)[0];
         hasStarted: !!current&&(startsBlind||!!firstForced),
         bannedDexIds: [],
       },
-      "versus.auction.timer": { running: !!current&&(startsBlind||!!firstForced), paused: false, remaining: secondsPerBid },
+      "versus.auction.timer": { running: !!current&&(startsBlind||!!firstForced||goalOf(settings)!=="classic"), paused: false, remaining: secondsPerBid },
       "versus.auction.updatedAt": serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -3809,7 +3809,8 @@ useEffect(() => {
   if (!meIsHost) return;
   if (phase !== "auction") return;
   if (isBlindMode) return;
-  if (timer?.paused || (timer?.running&&Number(timer.remaining)<=0)) return;
+  if (timer?.paused){lastBotReactKeyRef.current="";return;}
+  if (timer?.running&&Number(timer.remaining)<=0) return;
   if (!draft?.current) return;
 
   const bots = Array.isArray(draft?.bots) ? draft.bots : [];
@@ -3825,12 +3826,12 @@ useEffect(() => {
 
   // key verhindert Spam bei gleichen states
   const sniperWindow=remainingSec<=2?"late":"early";
-  const key = `${getPokemonAuctionKey(draft.current)}|hb${hb}|ht${ht}|left${picksLeft}|hs${draft.hasStarted ? 1 : 0}|data${JSON.stringify(specialGoalData)}|${sniperWindow}`;
+  const key = `${getPokemonAuctionKey(draft.current)}|hb${hb}|ht${ht}|left${picksLeft}|hs${draft.hasStarted ? 1 : 0}|data${JSON.stringify(specialGoalData)}|${sniperWindow}|paused${!!timer?.paused}`;
   if (lastBotReactKeyRef.current === key) return;
   lastBotReactKeyRef.current = key;
 
   // Opening = noch kein Bid, timer läuft nicht (bei dir läuft er erst nach erstem Bid)
-  const opening = !draft.hasStarted && hb === 0 && !ht;
+  const opening = goalOf(settings)==="classic"&&!draft.hasStarted && hb === 0 && !ht;
   // Wir erkennen das NICHT über room.players (da bist du als Mensch drin),
   // sondern über "participants == 0" ODER "keine Human-Owner in teamOwners".
   const onlyBotsMode =
@@ -4384,7 +4385,7 @@ if (opening) {
           return;
         }
 
-        if (!d.hasStarted || !d.highestTeamId || !d.highestBid || !d.current) {
+        if (!d.current || (goalOf(s)==="classic"&&(!d.hasStarted || !d.highestTeamId || !d.highestBid))) {
           await updateDoc(roomRef, {
             "versus.auction.timer.running": false,
             "versus.auction.updatedAt": serverTimestamp(),
@@ -4393,14 +4394,14 @@ if (opening) {
           return;
         }
 
-        const winnerTeam = d.highestTeamId;
-        const price = d.highestBid;
+        const winnerTeam = d.highestTeamId||null;
+        const price = Number(d.highestBid||0);
         const poke = d.current;
 
         // Evolution-Line holen => Sperr-Liste
-        const evoLineHere = await getEvolutionLineByDexId(poke.dexId);
+        const evoLineHere = winnerTeam?await getEvolutionLineByDexId(poke.dexId):[];
         const evoDexIds = (evoLineHere || []).map((x) => Number(x.dexId)).filter(Boolean);
-        if (evoDexIds.length === 0) evoDexIds.push(Number(poke.dexId));
+        if (winnerTeam&&evoDexIds.length === 0) evoDexIds.push(Number(poke.dexId));
 
         await runTransaction(db, async (tx) => {
           const snap2 = await tx.get(roomRef);
@@ -4414,12 +4415,12 @@ if (opening) {
           const s2 = a2.settings || s;
 
           // Safety
-          if (!d2.current || getPokemonAuctionKey(d2.current)!==getPokemonAuctionKey(poke)||d2.auctionCountDone!==d.auctionCountDone||d2.highestTeamId!==winnerTeam||d2.highestBid!==price||Number(a2.timer?.remaining)>0||a2.timer?.paused||!eligibleToBid(d2,s2,winnerTeam)||Number(d2.budgets?.[winnerTeam])<price) return;
+          if (!d2.current || getPokemonAuctionKey(d2.current)!==getPokemonAuctionKey(poke)||d2.auctionCountDone!==d.auctionCountDone||d2.highestTeamId!==winnerTeam||d2.highestBid!==price||Number(a2.timer?.remaining)>0||a2.timer?.paused||(winnerTeam&&(!eligibleToBid(d2,s2,winnerTeam)||Number(d2.budgets?.[winnerTeam])<price))) return;
 
           const budgets = { ...(d2.budgets || {}) };
-          budgets[winnerTeam] = Math.max(0, (budgets[winnerTeam] ?? 0) - price);
-
           const teams = { ...(d2.teams || {}) };
+          if(winnerTeam){
+          budgets[winnerTeam] = Math.max(0, (budgets[winnerTeam] ?? 0) - price);
           const teamArr = Array.isArray(teams[winnerTeam]) ? [...teams[winnerTeam]] : [];
           const draftedDexId = Number(poke.dexId); // gedraftete Form
           const baseDexId = Number(poke.baseDexId ?? poke.dexId); // Basisform
@@ -4433,6 +4434,7 @@ if (opening) {
 });
 
           teams[winnerTeam] = teamArr;
+          }
 
           const prevBanned = Array.isArray(d2.bannedDexIds) ? d2.bannedDexIds : [];
           const bannedSet = new Set(prevBanned.map((x) => Number(x)).filter(Boolean));
@@ -4492,7 +4494,7 @@ if (opening) {
               highestBid: nextBlind?.amount||0,
               highestTeamId: nextBlind?.teamId||null,
             },
-            "versus.auction.timer": { running: !!nextBlind, paused: false, remaining: secondsPerBid },
+            "versus.auction.timer": { running: !!nextBlind||goalOf(s2)!=="classic", paused: false, remaining: secondsPerBid },
             "versus.auction.updatedAt": serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
@@ -6407,7 +6409,7 @@ function teamTitle(tid) {
 
               <div style={bidInputGridStyle}>
                 {/* ✅ Spectator-Host: Startbutton, wenn kein Team */}
-{!isBlindMode && meIsHost && !myTeamId && !draft.hasStarted && Number(draft.highestBid ?? 0) === 0 && !draft.highestTeamId ? (
+{!isBlindMode && !hasGoals && meIsHost && !myTeamId && !draft.hasStarted && Number(draft.highestBid ?? 0) === 0 && !draft.highestTeamId ? (
   <div style={{ marginBottom: 10 }}>
     <button
       onClick={forceBotStartFromSpectator}
