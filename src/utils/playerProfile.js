@@ -5,7 +5,9 @@ export const cleanProfileName=name=>String(name||"").trim().slice(0,20)||"Spiele
 export function getPlayerProfile(){
  try{const p=JSON.parse(localStorage.getItem(KEY)||"null");if(p)return {name:cleanProfileName(p.name),avatar:validAvatar(p.avatar)};
  const legacy=["versusPlayerName","duoPlayerName","onlineGuessPlayerName"].map(k=>localStorage.getItem(k)).find(n=>n?.trim()&&n.trim()!=="Spieler");
- return {name:cleanProfileName(legacy),avatar:25};}catch{return {name:"Spieler",avatar:25};}
+ const initial={name:cleanProfileName(legacy),avatar:25};
+ try{localStorage.setItem(KEY,JSON.stringify(initial));}catch{/* storage can be disabled */}
+ return initial;}catch{return {name:"Spieler",avatar:25};}
 }
 export function savePlayerProfile(profile){
  const p={name:cleanProfileName(profile.name),avatar:validAvatar(profile.avatar)};
