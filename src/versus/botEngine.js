@@ -470,6 +470,11 @@ export function decideBotBid({
   avgPrice,
   evoMaxTotal,
   remainingSec,
+  activeTeamCount = 1,
+  totalRounds = picksLeft,
+  myTeamSize = 0,
+  blind = false,
+  rng = Math.random,
 }) {
   if (!bot) return null;
 
@@ -481,6 +486,7 @@ export function decideBotBid({
   const diff = bot.difficulty || "normal";
   const b1 = bot.behavior1 || "none";
   const b2 = bot.behavior2 || "none";
+  if(Number(picksLeft)<=1)return Math.floor(budget/100)*100;
 
   // ✅ Bot-Bietfrequenz (Punkt 10)
   const baseFreq = bidFrequencyForDifficulty(diff);
@@ -513,7 +519,7 @@ export function decideBotBid({
   const tSec = Number(remainingSec ?? 999);
 
   // Normaler Frequency Check
-  if (Math.random() > freq) {
+  if (!blind && rng() > freq) {
     // ✅ Sniper-Override: kurz vor Ende trotzdem oft "reaktiv" bieten
     if (!(sniperLike && tSec <= 1.5 && hb > 0 && Math.random() < 0.80)) {
       return null;
@@ -564,7 +570,9 @@ export function decideBotBid({
   if (pLeft <= 2) reserve = Math.round(reserve * 0.25);
   if (pLeft <= 1) reserve = Math.round(reserve * 0.10);
 
-  const basePerPick = budget / picks;
+  const expectedPicks=Math.max(1,picks/Math.max(1,activeTeamCount));
+  const basePerPick = budget / expectedPicks;
+  const progress=clamp(1-picks/Math.max(1,totalRounds||picks),0,1);
   const ap = Number(avgPrice || 0);
 
   if (ap > 0) {
@@ -603,16 +611,16 @@ export function decideBotBid({
     if (!isLast && hb >= ap * 1.35) targetPay *= 0.92;
   }
 
-  let maxPay = Math.round(
-    Math.min(
-      budget,
-      Math.max(
-        hb + minBidIncrement,
-        targetPay,
-        spendable * (0.55 + 0.75 * desire) * specialMult
-      )
-    )
-  );
+  const traits=[b1n,b2n];
+  let pace=1;
+  if(traits.includes('raushauer'))pace*=1.6;
+  if(traits.includes('late_bloomer'))pace*=.55+progress*1.35;
+  if(traits.includes('absicherer'))pace*=.75+progress*.5;
+  if(traits.includes('fruehstarter'))pace*=1.3-progress*.35;
+  if(traits.includes('adaptive'))pace*=clamp(basePerPick/Math.max(100,anchor),.75,1.35);
+  if(traits.includes('konterspieler')&&highestTeamBudget>budget)pace*=1.12;
+  if(myTeamSize===0&&progress>.65)pace*=1.25;
+  let maxPay=Math.min(spendable,targetPay,basePerPick*(1.15+desire)*specialMult)*pace;
 
   if (isLast) {
     maxPay = Math.round(budget * clamp(0.88 + 0.12 * desire, 0.88, 0.995));
@@ -653,9 +661,11 @@ export function decideBotBid({
 
   // Cap anwenden, aber niemals unter "hb + increment" drücken
   if (!isLast) {
-    maxPay = Math.min(maxPay, Math.max(hb + minBidIncrement, cap));
+    maxPay = Math.min(maxPay, cap);
   }
 
+  if(maxPay<hb+minBidIncrement)return null;
+  if(blind)return Math.floor(maxPay/100)*100;
   const room = Math.max(0, maxPay - hb);
 
   const small = [100, 200, 300];
@@ -744,9 +754,9 @@ export function decideBotBid({
     htBud <= hb + minBidIncrement
   ) {
     const stealBid = hb + minBidIncrement;
-    if (bid < stealBid) bid = stealBid;
+    if (bid < stealBid && stealBid<=maxPay) bid = stealBid;
   }
 
-  if (bid <= hb) return null;
+  if (bid < hb+minBidIncrement || bid>maxPay || bid>budget) return null;
   return bid;
 }
