@@ -1,4 +1,3 @@
-import DraftBotGuide from "../versus/DraftBotGuide";
 // src/pages/ControlsDraft.jsx
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -73,10 +72,11 @@ useEffect(() => {
               Hotkeys gelten nur, wenn du nicht in einem Textfeld bist.
             </div>
           </div>
-          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><DraftBotGuide buttonStyle={btn}/><button style={btn} onClick={() => nav(-1)}>Zurück</button></div>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button style={btn} onClick={() => nav(-1)}>Zurück</button></div>
         </div>
 
         <div style={section}>
+          <Row label="Bot-Lexikon öffnen/schließen (global)" value={hk.general?.openBotGuide??DEFAULT_HOTKEYS.general.openBotGuide} onChange={(v)=>setHk(p=>({...p,general:{...p.general,openBotGuide:v}}))}/>
           <Row label="Bieten (submit)" value={draft.bidSubmit} onChange={(v) => setHk((p) => ({ ...p, draft: { ...p.draft, bidSubmit: v } }))} />
           <Row label="All-in" value={draft.allIn} onChange={(v) => setHk((p) => ({ ...p, draft: { ...p.draft, allIn: v } }))} />
             <Row
