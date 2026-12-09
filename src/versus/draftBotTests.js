@@ -36,6 +36,24 @@ export function runDraftBotTests(P,E,G,iterations=100){
    assert(v==null||v===0||v<=budget&&v>=hb+100&&v%100===0,"Classic invalid bid "+behavior);
   }
  }
+ // Multiple forced bids, voluntary replacements and reserve limits.
+ const multi=fixture(["a","b"]);multi.budgets.a=300;multi.budgets.b=200;
+ const mf=forcedBlinds(multi,s,pokemon.slice(0,5),optionKeyOf,0);multi.forcedBids=mf.bids;
+ assert(Object.values(mf.bids).length===5,"Multi must cover all affordable options");
+ assert(voluntaryAllowed(multi,s,"a","dex:1",100),"Can match own obligation");
+ assert(!voluntaryAllowed(multi,s,"a","dex:1",200),"Cannot overspend other forced bids");
+ assert(!voluntaryAllowed(multi,s,"a","dex:99",100),"Cannot exceed roster cap");
+ for(const [goal,pool] of Object.entries(GOAL_BOTS)){
+  for(const name of pool){
+   const state=fixture(["a","b"]);state.budgets.a=500;
+   const settings={winGoals:[goal],auctionMode:"blind_multi",lowBstMin:2,lowBstMax:3,forcedBlindAmount:100};
+   state.forcedBids=forcedBlinds(state,settings,pokemon.slice(0,4),optionKeyOf,0).bids;
+   for(const poke of pokemon.slice(0,4)){
+    const plan=goalBotPlan({bot:{teamId:"a",behavior1:name,difficulty:"veryhard"},draft:state,settings,poke,data,blind:true,rng});
+    assert(!plan.bid||voluntaryAllowed(state,settings,"a",optionKeyOf(poke),plan.bid),"Invalid blind bot bid "+goal+" "+name);
+   }
+  }
+ }
  const simulations={};
  for(const [goal,pool] of Object.entries(GOAL_BOTS)){
   const stats=pool.map(name=>({name,wins:0,rest:0,disqualified:0,buys:0}));
@@ -49,14 +67,15 @@ export function runDraftBotTests(P,E,G,iterations=100){
     const initial=Object.values(forced.bids)[0];if(!initial)break;
     let highestBid=initial.amount,highestTeamId=initial.teamId;
     for(let k=0;k<200;k++){
-     let best=null;
+     const candidates=[];
      for(let i=0;i<ids.length;i++){
       const plan=goalBotPlan({bot:{teamId:ids[i],behavior1:pool[i],difficulty:"veryhard"},draft:ds,settings,poke:p,data,highestBid,highestTeamId,rng});
       const bid=plan.bid;
       assert(!bid||bid%100===0&&bid<=ds.budgets[ids[i]]&&bid>=highestBid+100&&eligibleToBid(ds,settings,ids[i]),"Invalid goal bid "+goal+" "+pool[i]);
-      if(bid&&(!best||bid>best.bid))best={tid:ids[i],bid};
+      if(bid)candidates.push({tid:ids[i],bid});
      }
-     if(!best)break;
+     if(!candidates.length)break;
+     const best=candidates[Math.floor(rng()*candidates.length)];
      highestBid=best.bid;highestTeamId=best.tid;
     }
     ds.budgets[highestTeamId]-=highestBid;ds.teams[highestTeamId].push(p);
