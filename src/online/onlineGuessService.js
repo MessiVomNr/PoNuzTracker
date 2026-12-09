@@ -1,4 +1,4 @@
-import {getPlayerProfile} from "../utils/playerProfile";
+import {roomAvatar} from "../utils/playerProfile";
 // src/online/onlineGuessService.js
 import {
   collection,
@@ -310,7 +310,7 @@ export async function createOnlineGuessRoom(displayName) {
       await setDoc(playerRef(code, user.uid), {
         uid: user.uid,
         displayName: playerName,
-        avatar:getPlayerProfile().avatar,
+        avatar:roomAvatar(),
         isHost: true,
         ready: false,
         score: 0,
@@ -382,7 +382,7 @@ export async function joinOnlineGuessRoom(roomCode, displayName) {
   const playerPatch = {
     uid: user.uid,
     displayName: playerName,
-        avatar:getPlayerProfile().avatar,
+        avatar:roomAvatar(),
     isHost: room.hostId === user.uid,
     online: true,
     kicked: false,
