@@ -1,7 +1,7 @@
 export function runDraftBotTests(P,E,G,iterations=100){
  let assertions=0;
  const assert=(condition,message)=>{assertions++;if(!condition)throw Error(message);};
- const {GOAL_BOTS,goalBotPlan,forcedBlinds,voluntaryAllowed,voluntaryBounds,resolveConfigs,optionKeyOf,eligibleToBid,lowLimits,teamCap,applyBotPreset}=P;
+ const {GOAL_BOTS,goalBotPlan,forcedBlinds,voluntaryAllowed,voluntaryBounds,resolveConfigs,optionKeyOf,eligibleToBid,lowLimits,teamCap,applyBotPreset,bstBotMayBuy}=P;
  let seed=12345678;
  const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  const ids=["a","b","c","d","e","f","g","h"];
@@ -31,6 +31,21 @@ export function runDraftBotTests(P,E,G,iterations=100){
  assert(G.draftGoals({winGoals:["count","bst"]}).length===1,"One goal");
  const rank=G.rankDraftGoal("lowBst",["a","b","c"],{a:[{dexId:1},{dexId:2}],b:[{dexId:3}],c:[{dexId:4},{dexId:5},{dexId:6}]},{"1":{total:300},"2":{total:300},"3":{total:100},"4":{total:200},"5":{total:200},"6":{total:200}},{lowBstMin:2,lowBstMax:3});
  assert(rank.winners.join(",")==="c","Rank by mean and exclude undersized team");
+ // High BST sum vs. mean and strict voluntary improvements for both averages.
+ const meanData={"1":{total:300,types:["grass"]},"2":{total:250,types:["bug"]},"3":{total:540,types:["normal"]},"4":{total:600,types:["dragon"]},"5":{total:300,types:["normal"]}};
+ const meanDraft={teamIds:["a","b"],budgets:{a:5000,b:5000},teams:{a:Array(4).fill({dexId:1}),b:[{dexId:4}]},totalPokemon:10,auctionCountDone:5};
+ const meanLow={winGoals:["lowBst"],lowBstMin:4,lowBstMax:6},meanHigh={winGoals:["bst"],bstScoring:"average"};
+ assert(G.rankDraftGoal("bst",meanDraft.teamIds,meanDraft.teams,meanData,{winGoals:["bst"]}).winners[0]==="a","High BST sum");
+ assert(G.rankDraftGoal("bst",meanDraft.teamIds,meanDraft.teams,meanData,meanHigh).winners[0]==="b","High BST mean");
+ for(const goal of ["lowBst","bst"])for(const trait of GOAL_BOTS[goal])for(const blind of [false,true])for(const secondary of ["none",GOAL_BOTS[goal][0]]){
+  const settings=goal==="lowBst"?meanLow:meanHigh,bot={teamId:"a",behavior1:trait,behavior2:secondary,difficulty:"veryhard"};
+  for(const id of goal==="lowBst"?[3,5]:[2,5])assert(goalBotPlan({bot,draft:meanDraft,settings,poke:{dexId:id},data:meanData,blind,rng:()=>0}).bid===0,"No voluntary worsening or neutral average: "+trait);
+ }
+ assert(bstBotMayBuy(meanDraft,meanLow,"a",{dexId:2},meanData),"Low mean improves");
+ assert(bstBotMayBuy(meanDraft,meanHigh,"a",{dexId:3},meanData),"High mean improves");
+ assert(bstBotMayBuy(meanDraft,{...meanLow,lowBstMin:5},"a",{dexId:3},meanData),"Before minimum may buy");
+ assert(!bstBotMayBuy(meanDraft,meanLow,"a",{dexId:99},meanData),"Unknown stats no bid");
+
  const uncapped={winGoals:["lowBst"],lowBstMinEnabled:false,lowBstMaxEnabled:false};
  assert(lowLimits(uncapped).min===1&&teamCap(uncapped)===Infinity,"Both limits disabled");
  assert(lowLimits({...uncapped,lowBstMaxEnabled:true}).max===6,"Only max enabled");
