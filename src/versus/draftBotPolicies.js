@@ -51,13 +51,21 @@ export function resolveConfigs(configs,s,classic,rng=Math.random){
  };
  // Reserve explicit primary selections first so random bots cannot steal them.
  if(!duplicates)for(const c of configs){if(pool.includes(c.behavior1)){if(used.has(c.behavior1))throw Error("Doppelte Bot-Persönlichkeit: "+c.behavior1);used.add(c.behavior1);}}
- return configs.map(c=>{
+ const primary=configs.map(c=>{
   const b1=pool.includes(c.behavior1)?c.behavior1:c.behavior1==="none"?"none":pick();
   if(b1==="none"&&c.behavior1!=="none")throw Error("Zu wenige erlaubte Bot-Persönlichkeiten.");
-  const secondary=c.difficulty==="veryhard";
+  return {...c,behavior1:b1};
+ });
+ return primary.map(c=>{
   let b2="none";
-  if(secondary){const secondaryPool=pool.filter(x=>x!==b1);b2=secondaryPool.includes(c.behavior2)?c.behavior2:c.behavior2==="none"?"none":secondaryPool[Math.floor(rng()*secondaryPool.length)]||"none";}
-  return {...c,behavior1:b1,behavior2:b2};
+  if(c.difficulty==="veryhard"&&c.behavior2!=="none"){
+   const available=pool.filter(x=>x!==c.behavior1&&(duplicates||!used.has(x)));
+   if(c.behavior2!=="zufall"&&available.includes(c.behavior2))b2=c.behavior2;
+   else if(c.behavior2==="zufall"||!pool.includes(c.behavior2))b2=available[Math.floor(rng()*available.length)]||"none";
+   else if(!duplicates)throw Error("Doppelte Bot-Persönlichkeit: "+c.behavior2);
+   if(b2!=="none")used.add(b2);
+  }
+  return {...c,behavior2:b2};
  });
 }
 export const optionKeyOf=p=>p?.formKey?"mega:"+p.formKey:"dex:"+String(Number(p?.dexId)||0);
@@ -80,7 +88,7 @@ const PROFILES={
  sameType:[[1.2,1,.1,.9],[1,1.1,.06,.8],[1.15,1,.1,.85],[.95,1,.05,.8],[1.55,1,.2,.95],[1.05,.9,.09,.8],[.7,1,.03,.8],[1.3,1,.13,.85]],
  diverseTypes:[[1.1,1,.08,.85],[1.35,.7,.15,.8],[1.4,1,.18,.9],[1.1,.85,.1,.85],[.7,1,.03,.8],[1.25,1,.12,.8],[1.05,.9,.07,.8],[1.25,1.4,.13,.95]]
 };
-export function goalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highestTeamId=null,blind=false,rng=Math.random}){
+function singleGoalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highestTeamId=null,blind=false,rng=Math.random}){
  const goal=goalOf(s),pool=GOAL_BOTS[goal],tid=bot.teamId;
  if(!pool||!eligibleToBid(d,s,tid)||(!blind&&highestTeamId===tid))return {bid:0,score:0,reason:"Nicht berechtigt"};
  const team=d.teams?.[tid]||[],obligations=blind?Object.values(d.forcedBids||{}).filter(b=>b.teamId===tid&&b.optionKey!==optionKeyOf(poke)):[],budget=Number(d.budgets?.[tid]||0)-obligations.reduce((a,b)=>a+b.amount,0),p=info(poke,data);
@@ -159,4 +167,16 @@ export function goalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highe
  if(cap<next||(!blind&&rng()>clamp(profile[3]+progress*.15+(diff==="easy"?-.2:0),.1,1)))return {bid:0,score,cap,reason};
  const amount=blind?cap:Math.min(cap,highestBid+Math.max(100,Math.floor((cap-highestBid)*profile[2]/100)*100));
  return {bid:amount,score,cap,reason};
+}
+
+export function goalBotPlan(args){
+ const first=singleGoalBotPlan({...args,bot:{...args.bot,behavior2:"none"}});
+ const secondName=args.bot?.behavior2;
+ if(args.bot?.difficulty!=="veryhard"||!GOAL_BOTS[goalOf(args.settings)]?.includes(secondName))return first;
+ const second=singleGoalBotPlan({...args,bot:{...args.bot,behavior1:secondName,behavior2:"none"}});
+ const cap=Math.floor(((first.cap||0)*2+(second.cap||0))/300)*100;
+ const score=(first.score*2+second.score)/3;
+ const amount=Math.floor((first.bid*2+second.bid)/300)*100;
+ const min=(args.highestBid||0)+100;
+ return {bid:amount>=min&&cap>=min?Math.min(amount,cap):0,cap,score,reason:first.reason+" / "+second.reason};
 }
