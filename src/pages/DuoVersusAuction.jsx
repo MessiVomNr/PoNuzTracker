@@ -8,7 +8,7 @@ import {settleBlindRound} from "../versus/draftBlindSettlement";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {readAudioSettings,publishAudioSettings,subscribeAudioSettings} from "../utils/audioSettings";
 import DraftChat from "../components/DraftChat";
-import {GOAL_BOTS,goalOf,lowLimits,teamCap,eligibleToBid,forcedBlinds,voluntaryAllowed,voluntaryBounds,behaviorPool,resolveConfigs,goalBotPlan,preferredBotType} from "../versus/draftBotPolicies";
+import {GOAL_BOTS,goalOf,lowLimits,teamCap,eligibleToBid,forcedBlinds,voluntaryAllowed,voluntaryBounds,behaviorPool,resolveConfigs,goalBotPlan,preferredBotType,applyBotPreset} from "../versus/draftBotPolicies";
 import {bstPokemonKey,loadDraftBaseStats,rankBstTeams} from "../versus/draftBst";
 import {DRAFT_GOALS,draftGoals,rankDraftGoal,loadDraftGoalData,filterFinalForms} from "../versus/draftGoals";
 import {getTypeLabel} from "../games/typeTrainerData";
@@ -550,7 +550,7 @@ const DEFAULT_HOST_SETTINGS = {
   secondsPerBid: 10,
   botCount: 0,
   botsConfig: [],
-  lowBstMin: 4, lowBstMax: 6, forcedBlindAmount: 100, forcedBlindEnabled: true, allowBotDuplicates: true, hideRandomBots: true, botDebug: false,
+  lowBstMin: 4, lowBstMax: 6, lowBstMinEnabled:true,lowBstMaxEnabled:true, forcedBlindAmount: 100, forcedBlindEnabled: true, allowBotDuplicates: true, hideRandomBots: true, botDebug: false,
 
   // Auktionsart
   auctionMode: AUCTION_MODES.CLASSIC,
@@ -1104,6 +1104,7 @@ export default function DuoVersusAuction() {
   const [room, setRoom] = useState(null);
   const [err, setErr] = useState("");
   const [typeModalOpen, setTypeModalOpen] = useState(false);
+  const [bulkBot,setBulkBot]=useState({difficulty:"veryhard",behavior1:"zufall",behavior2:"zufall"});
 // Shared master audio preferences (0..1 in storage, percent in UI).
 const [soundSettings,setSoundSettings]=useState(readAudioSettings);
 const soundMuted=soundSettings.muted, soundVolume=Math.round(soundSettings.volume*100);
@@ -2942,7 +2943,7 @@ bots = bots.map((b) => ({
 // ✅ Settings-Werte sicher auslesen (verhindert "is not defined" + sorgt für Defaults)
 const budgetPerTeam = Number(settings?.budgetPerTeam ?? 1000);
 const totalPokemon = Number(settings?.totalPokemon ?? 10);
-if(goalOf(settings)==="lowBst"&&(totalPokemon*(getAuctionMode(settings)===AUCTION_MODES.BLIND_MULTI?Number(settings.blindMultiCount||3):1)<lowLimits(settings).min*localTeamIds.length||budgetPerTeam<lowLimits(settings).min*100)){window.alert("Zu wenige Auktionen oder zu wenig Budget für die Mindestteamgröße.");return;}
+if(goalOf(settings)==="lowBst"&&lowLimits(settings).minEnabled&&(totalPokemon*(getAuctionMode(settings)===AUCTION_MODES.BLIND_MULTI?Number(settings.blindMultiCount||3):1)<lowLimits(settings).min*localTeamIds.length||budgetPerTeam<lowLimits(settings).min*100)){window.alert("Zu wenige Auktionen oder zu wenig Budget für die Mindestteamgröße.");return;}
 const secondsPerBid = Number(settings?.secondsPerBid ?? 30);
 // ✅ Teams + Budgets initialisieren
 const budgets = {};
@@ -3009,7 +3010,7 @@ const firstForced=Object.values(initialForced.bids)[0];
         auctionMode: auctionModeStart,
         winCondition: bstMode?"bst":"classic",
         winGoals: draftGoals(settings),
-        lowBstMin:lowLimits(settings).min,lowBstMax:lowLimits(settings).max,forcedBlindAmount:Number(settings.forcedBlindAmount)||100,forcedBlindEnabled:settings.forcedBlindEnabled!==false,allowBotDuplicates:settings.allowBotDuplicates!==false,allowedBotBehaviors:settings.allowedBotBehaviors||null,hideRandomBots:settings.hideRandomBots!==false,botDebug:!!settings.botDebug,
+        lowBstMin:Math.max(1,Math.min(30,Number(settings.lowBstMin)||4)),lowBstMax:Math.max(1,Math.min(30,Number(settings.lowBstMax)||6)),lowBstMinEnabled:settings.lowBstMinEnabled!==false,lowBstMaxEnabled:settings.lowBstMaxEnabled!==false,forcedBlindAmount:Number(settings.forcedBlindAmount)||100,forcedBlindEnabled:settings.forcedBlindEnabled!==false,allowBotDuplicates:settings.allowBotDuplicates!==false,allowedBotBehaviors:settings.allowedBotBehaviors||null,hideRandomBots:settings.hideRandomBots!==false,botDebug:!!settings.botDebug,
         finalFormsOnly: !!settings.finalFormsOnly,
         blindMultiCount,
         blindMultiLoserCompensation: !!settings.blindMultiLoserCompensation,
@@ -3079,7 +3080,7 @@ const secondsPerBid = Math.max(5, clampInt(settings.secondsPerBid, 5, 60));
   auctionMode: getAuctionMode(settings),
   winCondition: bstMode?"bst":"classic",
         winGoals: draftGoals(settings),
-        lowBstMin:lowLimits(settings).min,lowBstMax:lowLimits(settings).max,forcedBlindAmount:Number(settings.forcedBlindAmount)||100,forcedBlindEnabled:settings.forcedBlindEnabled!==false,allowBotDuplicates:settings.allowBotDuplicates!==false,allowedBotBehaviors:settings.allowedBotBehaviors||null,hideRandomBots:settings.hideRandomBots!==false,botDebug:!!settings.botDebug,
+        lowBstMin:Math.max(1,Math.min(30,Number(settings.lowBstMin)||4)),lowBstMax:Math.max(1,Math.min(30,Number(settings.lowBstMax)||6)),lowBstMinEnabled:settings.lowBstMinEnabled!==false,lowBstMaxEnabled:settings.lowBstMaxEnabled!==false,forcedBlindAmount:Number(settings.forcedBlindAmount)||100,forcedBlindEnabled:settings.forcedBlindEnabled!==false,allowBotDuplicates:settings.allowBotDuplicates!==false,allowedBotBehaviors:settings.allowedBotBehaviors||null,hideRandomBots:settings.hideRandomBots!==false,botDebug:!!settings.botDebug,
         finalFormsOnly: !!settings.finalFormsOnly,
   blindMultiCount: clampInt(settings?.blindMultiCount ?? 3, 2, 6),
   blindMultiLoserCompensation: !!settings.blindMultiLoserCompensation,
@@ -5205,10 +5206,26 @@ function teamTitle(tid) {
 
               <Row label="Spielziel"><select style={selectDark} value={goalOf(settings)} onChange={e=>updateSettings({winGoals:e.target.value==="classic"?[]:[e.target.value],winCondition:e.target.value==="bst"?"bst":"classic"})}><option value="classic">Klassisch – ohne Wertung</option>{DRAFT_GOALS.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></Row>
               <div style={lobbyHint}>{GOAL_DESCRIPTIONS[goalOf(settings)]}</div>
-               {goalOf(settings)==="lowBst"&&<><Row label="Mindestens Pokémon"><input style={input} type="number" min={1} max={30} value={lowLimits(settings).min} onChange={e=>{const n=Math.max(1,Math.min(30,Number(e.target.value)||1));updateSettings({lowBstMin:n,lowBstMax:Math.max(n,lowLimits(settings).max)});}}/></Row><Row label="Maximal Pokémon"><input style={input} type="number" min={lowLimits(settings).min} max={30} value={lowLimits(settings).max} onChange={e=>updateSettings({lowBstMax:Math.max(lowLimits(settings).min,Math.min(30,Number(e.target.value)||1))})}/></Row></>}
+               {goalOf(settings)==="lowBst"&&<>
+ <Row label="Mindestanzahl"><div style={{display:"flex",alignItems:"center",gap:8}}><label><input type="checkbox" style={checkboxStyle} checked={lowLimits(settings).minEnabled} onChange={e=>updateSettings({lowBstMinEnabled:e.target.checked,lowBstMax:Math.max(Number(settings.lowBstMax)||6,e.target.checked?(Number(settings.lowBstMin)||4):1)})}/> Aktiv</label>{lowLimits(settings).minEnabled&&<input style={{...input,width:86}} type="number" min={1} max={30} value={lowLimits(settings).min} onChange={e=>{const n=Math.max(1,Math.min(30,Math.trunc(Number(e.target.value)||1)));updateSettings({lowBstMin:n,lowBstMax:Math.max(n,Number(settings.lowBstMax)||6)});}}/>}</div></Row>
+ <Row label="Höchstanzahl"><div style={{display:"flex",alignItems:"center",gap:8}}><label><input type="checkbox" style={checkboxStyle} checked={lowLimits(settings).maxEnabled} onChange={e=>updateSettings({lowBstMaxEnabled:e.target.checked,lowBstMax:Math.max(lowLimits(settings).min,Number(settings.lowBstMax)||6)})}/> Aktiv</label>{lowLimits(settings).maxEnabled&&<input style={{...input,width:86}} type="number" min={lowLimits(settings).min} max={30} value={lowLimits(settings).max} onChange={e=>updateSettings({lowBstMax:Math.max(lowLimits(settings).min,Math.min(30,Math.trunc(Number(e.target.value)||1)))})}/>}</div></Row>
+ <div style={lobbyHint}>Ohne Mindestanzahl reicht ein Pokémon zur Wertung. Ohne Höchstanzahl ist die Teamgröße unbegrenzt. Leere Teams werden nie gewertet.</div>
+ </>}
               <label><input type="checkbox" checked={settings.forcedBlindEnabled!==false} onChange={e=>updateSettings({forcedBlindEnabled:e.target.checked})}/> Rotierender Pflichtblind</label>
               {settings.forcedBlindEnabled!==false&&<Row label="Pflichtblind (€)"><input style={input} type="number" min={100} step={100} value={settings.forcedBlindAmount||100} onChange={e=>updateSettings({forcedBlindAmount:Math.max(100,Number(e.target.value)||100)})}/></Row>}
               <details style={{border:"1px solid rgba(148,163,184,.23)",borderRadius:12,padding:12,background:"rgba(30,58,95,.18)"}}><summary style={{cursor:"pointer",fontWeight:800}}>Bot-Persönlichkeiten ({activeBotPool.length} erlaubt)</summary><div style={{...lobbyHint,margin:"8px 0"}}>Zufällige Bots werden aus diesem Pool gezogen. Individuelle Einstellungen findest du auf der jeweiligen Bot-Teamkarte.</div>
+              {Number(settings.botCount||0)>0&&<div style={{display:"grid",gap:8,padding:12,margin:"10px 0",borderRadius:10,background:"rgba(30,58,95,.35)"}}>
+                <strong>Alle Bots gemeinsam einstellen</strong>
+                <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
+                  <button type="button" style={btnGhostSmall} onClick={()=>{const preset={behavior1:"zufall",behavior2:"none"};setBulkBot(p=>({...p,...preset}));updateSettings({botsConfig:applyBotPreset(settings.botsConfig||[],preset)});}}>Alle: 1× Zufall</button>
+                  <button type="button" style={btnGhostSmall} onClick={()=>{const preset={difficulty:"veryhard",behavior1:"zufall",behavior2:"zufall"};setBulkBot(preset);updateSettings({botsConfig:applyBotPreset(settings.botsConfig||[],preset)});}}>Alle: 2× Zufall</button>
+                  <button type="button" style={btnGhostSmall} onClick={()=>{const preset={behavior1:"none",behavior2:"none"};setBulkBot(p=>({...p,...preset}));updateSettings({botsConfig:applyBotPreset(settings.botsConfig||[],preset)});}}>Alle: Keine</button>
+                </div>
+                <Row label="Schwierigkeit"><select style={selectDark} value={bulkBot.difficulty} onChange={e=>setBulkBot(p=>({...p,difficulty:e.target.value,behavior2:e.target.value==="veryhard"?p.behavior2:"none"}))}>{Object.entries(DIFFICULTY_LABELS).map(([v,label])=><option key={v} value={v}>{label}</option>)}</select></Row>
+                {["behavior1","behavior2"].map((slot,i)=><Row key={slot} label={"Verhalten "+(i+1)}><select style={selectDark} disabled={i===1&&bulkBot.difficulty!=="veryhard"} value={["zufall","none",...activeBotPool].includes(bulkBot[slot])?bulkBot[slot]:"zufall"} onChange={e=>setBulkBot(p=>({...p,[slot]:e.target.value}))}>{["zufall","none",...activeBotPool].map(v=><option key={v} value={v}>{botLabel(v)}</option>)}</select></Row>)}
+                <button type="button" style={btnPrimary} onClick={()=>{const pool=["zufall","none",...activeBotPool];const preset={...bulkBot,behavior1:pool.includes(bulkBot.behavior1)?bulkBot.behavior1:"zufall",behavior2:pool.includes(bulkBot.behavior2)?bulkBot.behavior2:"zufall"};const fixed=[preset.behavior1,preset.difficulty==="veryhard"?preset.behavior2:"none"].some(v=>v!=="none"&&v!=="zufall");updateSettings({botsConfig:applyBotPreset(settings.botsConfig||[],preset),...(fixed&&Number(settings.botCount)>1?{allowBotDuplicates:true}:{})});}}>Auf alle Bots anwenden</button>
+                <div style={lobbyHint}>Feste gemeinsame Persönlichkeiten erlauben automatisch Duplikate. Bei Zufall ohne Duplikate müssen genügend Persönlichkeiten vorhanden sein. Verhalten 2 ist nur bei „Sehr hart“ aktiv. Einzelne Bots können danach weiterhin geändert werden.</div>
+              </div>}
               <button style={btnGhostSmall} onClick={()=>updateSettings({allowedBotBehaviors:null})}>Alle</button> <button style={btnGhostSmall} onClick={()=>updateSettings({allowedBotBehaviors:[]})}>Keine</button>
               {(GOAL_BOTS[goalOf(settings)]||BOT_BEHAVIORS.filter(x=>x!=="none"&&x!=="zufall")).map(x=><label key={x} style={{display:"flex",gap:9,alignItems:"flex-start",padding:"7px 0",borderBottom:"1px solid rgba(148,163,184,.12)"}}><input type="checkbox" style={checkboxStyle} checked={activeBotPool.includes(x)} onChange={e=>updateSettings({allowedBotBehaviors:e.target.checked?[...activeBotPool,x]:activeBotPool.filter(y=>y!==x)})}/><span><b>{botLabel(x)}</b><span style={{display:"block",fontSize:12,opacity:.75}}>{botDescription(x)}</span></span></label>)}
               <label style={{display:"block"}}><input type="checkbox" checked={settings.allowBotDuplicates!==false} onChange={e=>updateSettings({allowBotDuplicates:e.target.checked})}/> Doppelte Persönlichkeiten erlauben</label>
@@ -5948,7 +5965,7 @@ function teamTitle(tid) {
                       <div style={{ fontWeight: 900 }}>
   {ownerId&&!ownerIsBot&&<PlayerAvatar avatar={playersById.get(String(ownerId))?.avatar} name={teamTitle(tid)} size={26}/>} {teamTitle(tid)} {mine ? "(du)" : ""}
   {currentForced.some(b=>b.teamId===tid)&&<span style={{marginLeft:7,color:"#f5d477",fontSize:12,fontWeight:900}}>BLIND · {currentForced.filter(b=>b.teamId===tid).reduce((a,b)=>a+b.amount,0)}€</span>}
-  {goalOf(settings)==="lowBst"&&<div style={{fontSize:12,color:"#a6c7ff"}}>{(draft.teams?.[tid]||[]).length}/{lowLimits(settings).max} Pokémon · min. {lowLimits(settings).min}{(draft.teams?.[tid]||[]).length>0&&(draft.teams[tid]||[]).every(p=>liveGoalData[bstPokemonKey(p)]?.total)? " · Ø "+((draft.teams[tid]||[]).reduce((a,p)=>a+liveGoalData[bstPokemonKey(p)].total,0)/draft.teams[tid].length).toFixed(1):""}</div>}
+  {goalOf(settings)==="lowBst"&&<div style={{fontSize:12,color:"#a6c7ff"}}>{(draft.teams?.[tid]||[]).length}{lowLimits(settings).maxEnabled?"/"+lowLimits(settings).max:""} Pokémon{lowLimits(settings).minEnabled?" · min. "+lowLimits(settings).min:""}{(draft.teams?.[tid]||[]).length>0&&(draft.teams[tid]||[]).every(p=>liveGoalData[bstPokemonKey(p)]?.total)? " · Ø "+((draft.teams[tid]||[]).reduce((a,p)=>a+liveGoalData[bstPokemonKey(p)].total,0)/draft.teams[tid].length).toFixed(1):""}</div>}
   {(()=>{const b=draft.bots?.find(b=>b.teamId===tid);if(!b)return null;const cfg=(settings.botsConfig||[]).find(c=>c.id===b.id);const visible=(slot)=>settings.hideRandomBots===false||cfg?.[slot]&&cfg[slot]!=="zufall";const traits=["behavior1","behavior2"].filter(slot=>visible(slot)&&b[slot]&&b[slot]!=="none").map(slot=>botLabel(b[slot]));return <div style={{fontSize:11,opacity:.8}}>{DIFFICULTY_LABELS[b.difficulty]||b.difficulty}{traits.length?" · "+traits.join(" + "):" · Persönlichkeit verdeckt"}</div>;})()}
   {String(teamOwners?.[tid] || "").startsWith("bot:") ? (
     <span style={{ marginLeft: 8, fontSize: 11, opacity: 0.8 }}>(BOT)</span>
@@ -6833,7 +6850,7 @@ if (!showDraftedAsIs) {
                     <div style={{ fontWeight: 900 }}>{bstMode&&resultTotals&&bstRanking.complete?bstRow.rank+". ":""}{teamTitle(tid)}{bstWinner?" · Sieger":""}</div>
                     <div style={{ fontWeight: 900, opacity: 0.9 }}>{money}€ übrig</div>
                   </div>
-{showBst&&<div style={{fontSize:20,fontWeight:950,marginTop:8,color:bstWinner?"#f5d477":"#a6c7ff"}}>{goalOf(settings)==="lowBst"?"Ø BST":"Gesamt-BST"}: {resultTotals&&bstRow?.total!=null&&team.length?(goalOf(settings)==="lowBst"?bstRow.total/team.length:bstRow.total).toLocaleString("de-DE",{maximumFractionDigits:2}):"–"}{goalOf(settings)==="lowBst"&&<div style={{fontSize:12}}>{team.length}/{lowLimits(settings).max} Pokémon · {team.length<lowLimits(settings).min?"Nicht gewertet":"Mindestanzahl erreicht"}</div>}</div>}
+{showBst&&<div style={{fontSize:20,fontWeight:950,marginTop:8,color:bstWinner?"#f5d477":"#a6c7ff"}}>{goalOf(settings)==="lowBst"?"Ø BST":"Gesamt-BST"}: {resultTotals&&bstRow?.total!=null&&team.length?(goalOf(settings)==="lowBst"?bstRow.total/team.length:bstRow.total).toLocaleString("de-DE",{maximumFractionDigits:2}):"–"}{goalOf(settings)==="lowBst"&&<div style={{fontSize:12}}>{team.length}{lowLimits(settings).maxEnabled?"/"+lowLimits(settings).max:""} Pokémon · {team.length<lowLimits(settings).min?"Nicht gewertet":lowLimits(settings).minEnabled?"Mindestanzahl erreicht":"Gewertet"}</div>}</div>}
 {botInfo && (
   <div style={{ opacity: 0.85, fontSize: 12, marginTop: 2 }}>
     Bot: <b>{botInfo.diff}</b> — Verhalten: <b>{botInfo.b1Text}</b>
