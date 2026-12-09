@@ -27,3 +27,5 @@ Preview: https://feature-draft-bot-overhaul.ponuztracker.pages.dev
 
 ## Preview-Neubau
 Nach dem Eintragen der sechs Preview-Variablen wurde ein erneuter Build angestoßen. Vor dem Test die Werte mit Production vergleichen; API-Key und Storage-Bucket waren in den zuletzt gezeigten Screenshots noch unterschiedlich. Keine Zugangsdaten in Git speichern.
+
+Die sechs Preview-Variablen wurden anschließend anhand der Screenshots mit Production abgeglichen. Neuer Build nach dem Abgleich ausgelöst; tatsächlicher Firebase-Verbindungstest weiterhin offen.
