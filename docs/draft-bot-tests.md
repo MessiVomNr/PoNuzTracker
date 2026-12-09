@@ -72,3 +72,41 @@ Letzter dokumentierter Logiklauf am 09.12.2026: 500 simulierte Drafts, 2.813.051
 - [ ] Erst nach erfolgreichem Test Merge nach master und produktiven Build prüfen.
 
 Die Branch enthält erste Implementierungen; einzelne Funktionen und die vollständige Integration sind noch nicht verifiziert.
+
+
+## Erweiterte Tests mit echten Pokémon-Daten – 09.12.2026
+
+Der bisherige Befehl bleibt unverändert. Neu: `--matrix` verwendet 1.025 Basisarten aus den PokeAPI-CSV-Daten (BST, Typen, Generation, Entwicklungsfamilie, Legendär/Mythisch). Kein Download beim Test nötig.
+
+```powershell
+# 15 Szenarien × 5 Ziele × 10 Durchläufe = 750 Drafts
+node scripts/test-draft-bots.cjs 10 --matrix
+
+# 1.500 Drafts (20 pro Szenario und Ziel)
+node scripts/test-draft-bots.cjs 20 --matrix
+
+# Nur Standardkonfiguration, 100 je Ziel = 500 Drafts
+node scripts/test-draft-bots.cjs 100 --matrix --scenario=baseline
+
+# Nur ein Spielziel und ein Szenario
+node scripts/test-draft-bots.cjs 100 --matrix --scenario=multi-forced-compensation --goal=lowBst
+
+# Alternativer Seed und Ergebnisdatei
+node scripts/test-draft-bots.cjs 20 --matrix --seed=42 | Out-File -Encoding utf8 draft-matrix-results.json
+```
+
+Ohne Anzahl verwendet die Matrix 10 Durchläufe je Kombination. Ohne `--matrix` bleibt der alte Standard 100 je Ziel. Ziel-IDs: `bst`, `lowBst`, `count`, `sameType`, `diverseTypes`. Szenarien: `baseline`, `duel`, `budget`, `long`, `large`, `no-blind`, `single`, `single-short`, `multi`, `multi-compensation`, `multi-forced-compensation`, `multi-tight`, `final-forms`, `base-forms`, `combined`.
+
+Die Matrix nutzt ausgewählte Konfigurationen (kein vollständiges kartesisches Produkt) mit 2–10 Teams, 1.000–50.000 € Budget, 12–96 Runden, Gen 1–9, allen Schwierigkeiten, Pflichtblind an/aus, Teamlimits, Basis-/Endformen und optionalem Ausschluss legendärer/mythischer Arten. Die 1.025 Standardformen verwenden aktuelle PokeAPI-Werte; keine historischen BST/Typen, Mega-/Regionalformen oder separate Pseudo-/Sublegendenfilter. Die Simulation modelliert den offenen Auktionsablauf und verwendet für verdeckte Auktionen dieselbe reine Vergabefunktion wie die Webseite. Timer, Firestore, Netzwerk, Browser und exakte UI-Optionsauswahl sind nicht abgedeckt.
+
+Zusätzliche Dateien:
+- `src/versus/draftBotMatrix.js`
+- `src/versus/draftBlindSettlement.js`
+- `scripts/fixtures/draft-pokemon.json`
+
+**Ergebnisse nach Anpassung (Seed 20261209):**
+- Matrix: 1.500 Drafts, 3.906.180 erfolgreiche Prüfbedingungen, keine Partie ohne gewerteten Sieger, 16.124 Pflichtblind-Käufe, 4.452 Verlierer-Kompensationen.
+- Alter Regressionstest: 50 Drafts, 288.473 erfolgreiche Prüfbedingungen.
+- Baseline mit realen Daten: 500 Drafts, 2.146.582 erfolgreiche Prüfbedingungen. Höchste BST: alle acht Bots 10–18 % anteilige Siegquote. Niedrigste BST: Warte-Walter 17 %, Sicherungs-Simon 3 %, Statistik-Stefan 1 %. Typenvielfalt: Spar-Sarah 26,7 %, Blockade-Benni 4,3 %. Weitere Balanceprüfungen nötig.
+
+Ein Fehler bei freiwilligen Blind-Geboten unterhalb des eigenen Pflichtblinds wurde durch die Matrix entdeckt und behoben. Die Zahlen stammen aus direkter Ausführung der JavaScript-Testmodule, nicht aus einem vollständigen lokalen npm-/Browser-Build. Vor Merge weiterhin Cloudflare-Preview, vollständigen Build und echte Multiplayer-Auktionen testen.
