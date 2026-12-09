@@ -203,6 +203,8 @@ export function buildBots({ botConfigs = [], startTeamIndex = 0 }) {
       behavior1: b1,
       behavior2: cfg.bidBehavior!==undefined?"none":b2,
       ...(cfg.bidBehavior!==undefined?{bidBehavior:cfg.bidBehavior}:{}),
+      ...(cfg.bidTiming!==undefined?{bidTiming:cfg.bidTiming}:{}),
+      ...(cfg.bidIncrement!==undefined?{bidIncrement:cfg.bidIncrement}:{}),
       reserveBias: typeof cfg.reserveBias === "number" ? cfg.reserveBias : Math.random(),
       seedBase: cfg.seedBase,
     });
