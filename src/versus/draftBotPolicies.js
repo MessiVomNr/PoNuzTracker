@@ -60,7 +60,7 @@ export function resolveConfigs(configs,s,classic,rng=Math.random){
   return {...c,behavior1:b1,behavior2:b2};
  });
 }
-export const optionKeyOf=p=>p?.formKey?"mega:"+p.formKey:String(Number(p?.dexId)||0);
+export const optionKeyOf=p=>p?.formKey?"mega:"+p.formKey:"dex:"+String(Number(p?.dexId)||0);
 export const pokemonKey=p=>p?.formKey||String(Number(p?.dexId)||0);
 const info=(p,data)=>data?.[pokemonKey(p)]||null;
 const counts=(team,data)=>{
@@ -88,7 +88,7 @@ export function goalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highe
  const remaining=Math.max(1,Number(d.totalPokemon||s.totalPokemon||1)-Number(d.auctionCountDone||0));
  const progress=clamp(1-remaining/Math.max(1,Number(d.totalPokemon||s.totalPokemon||1)),0,1);
  const competitors=(d.teamIds||[]).filter(x=>x!==tid).map(x=>d.teams?.[x]||[]);
- const market=Math.max(100,Object.values(d.budgets||{}).reduce((a,b)=>a+Number(b||0),0)/Math.max(1,remaining*(blind&&s.auctionMode==="blindMulti"?Number(s.blindMultiCount||3):1)));
+ const market=Math.max(100,Object.values(d.budgets||{}).reduce((a,b)=>a+Number(b||0),0)/Math.max(1,remaining*(blind&&s.auctionMode==="blind_multi"?Number(s.blindMultiCount||3):1)));
  const expected=Math.max(1,remaining/Math.max(1,(d.teamIds||[]).filter(x=>eligibleToBid(d,s,x)).length));
  const own=counts(team,data),types=p?.types||[],fresh=types.filter(t=>!own[t]).length;
  const ownTotal=totals(team,data),oppTotal=Math.max(0,...competitors.map(t=>totals(t,data)));
