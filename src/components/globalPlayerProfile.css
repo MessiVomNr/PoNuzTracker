@@ -72,3 +72,11 @@ body .pnt-name-presets button{background:#101d30;min-height:36px;font-weight:900
 .pnt-scene-grid{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
 .pnt-scene-grid button>span{aspect-ratio:1.35}
 .pnt-profile-name strong[style*="gradient"]{width:fit-content;max-width:100%}
+
+/* Keep the scenery visible: smaller foreground silhouette, lower baseline. */
+.pnt-avatar-circle.pnt-avatar-scene img{width:64%;height:64%;transform:translateY(15%);filter:drop-shadow(0 1px 1px #1119) drop-shadow(0 2px 2px #1115)}
+.pnt-name-effect{display:inline-block;max-width:100%;background-size:230% 100%;background-repeat:no-repeat;text-shadow:none!important}
+.pnt-name-wave{animation:pnt-name-flow 4s ease-in-out infinite alternate}.pnt-name-rainbow{animation:pnt-name-flow 5s linear infinite}.pnt-name-fire{animation:pnt-name-flow 2.8s ease-in-out infinite alternate}.pnt-name-aurora{animation:pnt-name-flow 6s ease-in-out infinite alternate}.pnt-name-shimmer{animation:pnt-name-flow 3.8s linear infinite}.pnt-name-pulse{animation:pnt-name-pulse 3s ease-in-out infinite}
+@keyframes pnt-name-flow{from{background-position:0% 50%}to{background-position:100% 50%}}
+@keyframes pnt-name-pulse{0%,100%{opacity:1;filter:brightness(1)}50%{opacity:.83;filter:brightness(1.35)}}
+@media(prefers-reduced-motion:reduce){.pnt-name-effect{animation:none!important}}
