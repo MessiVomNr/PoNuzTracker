@@ -109,7 +109,9 @@ export default function DuoHome() {
   const nav = useNavigate();
 
   // ✅ Name merken
-  const [name, setName] = useState(() => defaultPlayerName());
+  const [name, setName] = useState(()=>defaultPlayerName());
+ useEffect(()=>{const refresh=()=>{setName(defaultPlayerName());};window.addEventListener("pnt-profile-changed",refresh);return()=>window.removeEventListener("pnt-profile-changed",refresh);},[]);
+
 
   const [roomTitle, setRoomTitle] = useState("");
   const [mode, setMode] = useState("duo");
