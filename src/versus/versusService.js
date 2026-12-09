@@ -15,7 +15,7 @@ import {
   arrayUnion,
 } from "firebase/firestore";
 import { db, auth, assertFirebaseReady, ensureAnonAuth } from "../firebase";
-import {getPlayerProfile,validAvatar} from "../utils/playerProfile";
+import {getPlayerProfile,roomAvatar} from "../utils/playerProfile";
 
 // ===========================
 // PlayerId persist per room (localStorage)
@@ -108,7 +108,7 @@ function ensureAuthUid() {
  */
 export async function createRoom(playerOrName) {
   await ensureAnonAuth();
-  const avatar=validAvatar(playerOrName?.avatar??getPlayerProfile().avatar);
+  const avatar=roomAvatar(playerOrName?.avatar??getPlayerProfile().avatar);
   const displayName = normalizeName(
     typeof playerOrName === "string" ? playerOrName : playerOrName?.displayName
   );
@@ -171,7 +171,7 @@ export async function joinRoom(roomId, playerOrName) {
   if (!rid) throw new Error("Bitte eine Room-ID eingeben.");
 
   await ensureAnonAuth();
-  const avatar=validAvatar(playerOrName?.avatar??getPlayerProfile().avatar);
+  const avatar=roomAvatar(playerOrName?.avatar??getPlayerProfile().avatar);
   ensureAuthUid();
 
   const displayName = normalizeName(
