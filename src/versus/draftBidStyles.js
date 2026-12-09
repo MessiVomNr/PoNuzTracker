@@ -18,19 +18,19 @@ export function resolveBidStyles(configs,s,rng=Math.random){
   return {...c,behavior2:"none",bidBehavior};
  });
 }
-export function applyUnifiedBotPreset(configs,preset){return configs.map(c=>({...c,difficulty:preset.difficulty??c.difficulty,behavior1:preset.behavior1??c.behavior1??"zufall",behavior2:"none",bidBehavior:preset.bidBehavior??migrateBidStyle(c)}));}
+export function applyUnifiedBotPreset(configs,preset){return configs.map(c=>({...c,difficulty:preset.difficulty??c.difficulty??"veryhard",behavior1:preset.behavior1??c.behavior1??"zufall",behavior2:"none",bidBehavior:preset.bidBehavior??migrateBidStyle(c)}));}
 export function executeBidStyle({bot,plan,highestBid=0,highestTeamId=null,seconds=5,round=0,step=0,blind=false,lastWinner=null,leader=null,rng=Math.random}){
  const cap=Math.floor(Number(plan?.cap??plan?.bid??0)/100)*100;
  if(!plan?.bid||cap<highestBid+100)return null;
  let style=bot?.bidBehavior||"none";
  if(style==="rhythm")style=["blitz","shadow","jump","calm"][round%4];
  if(style==="random")style=["blitz","sniper","minimal","jump","calm","precision"][Math.floor(rng()*6)];
- const total=Math.max(200,Number(seconds||5)*1000),safe=Math.max(0,total-650),normal=Math.min(safe,450+rng()*500);
+ const total=Math.max(200,Number(seconds||5)*1000),safe=Math.max(0,total-1150),normal=Math.min(safe,450+rng()*500);
  let delay=normal,amount=Number(plan.bid);
  const span=cap-highestBid;
  switch(style){
  case "blitz":delay=200+rng()*400;break;
- case "sniper":delay=total-850;break;
+ case "sniper":delay=total-1250;break;
  case "patient":delay=total*(.60+rng()*.18);break;
  case "pingpong":delay=highestBid?120+rng()*220:normal;break;
  case "hesitant":delay=total*(.2+rng()*.6);break;
