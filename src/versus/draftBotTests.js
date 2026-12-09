@@ -45,6 +45,30 @@ export function runDraftBotTests(P,E,G,iterations=100){
  assert(bstBotMayBuy(meanDraft,meanHigh,"a",{dexId:3},meanData),"High mean improves");
  assert(bstBotMayBuy(meanDraft,{...meanLow,lowBstMin:5},"a",{dexId:3},meanData),"Before minimum may buy");
  assert(!bstBotMayBuy(meanDraft,meanLow,"a",{dexId:99},meanData),"Unknown stats no bid");
+ // Regression: 10,000 EUR, minimum three, first Raupy must not cost 9,800.
+ const reserveData={"10":{total:195,types:["bug"]},"11":{total:300,types:["normal"]}};
+ const reserveSettings={winGoals:["lowBst"],lowBstMin:3,lowBstMax:6};
+ const reserveState={...fixture(),totalPokemon:24,auctionCountDone:15};
+ const reservePoke={dexId:10};
+ assert(P.lowBstBotBudgetCap(reserveState,reserveSettings,"a","dex:10")===4100,"First slot price ceiling");
+ for(const behavior1 of GOAL_BOTS.lowBst)for(const difficulty of E.BOT_DIFFICULTIES)for(const blind of [false,true])for(const round of [0,15,23]){
+  reserveState.auctionCountDone=round;
+  const args={bot:{teamId:"a",behavior1,difficulty},draft:reserveState,settings:reserveSettings,poke:reservePoke,data:reserveData,blind,rng:()=>0};
+  const plan=goalBotPlan(args);
+  assert(!plan.bid||plan.bid<=4100&&plan.cap<=4100,"Reserve for two more purchases "+behavior1);
+  assert(goalBotPlan({...args,highestBid:9700,highestTeamId:"b"}).bid===0,"Reject 9800 bid");
+ }
+ reserveState.teams.a=[reservePoke];reserveState.budgets.a=5900;
+ assert(P.lowBstBotBudgetCap(reserveState,reserveSettings,"a","dex:10")===3600,"Second slot leaves 2300");
+ reserveState.teams.a.push({dexId:11});reserveState.budgets.a=2300;
+ assert(P.lowBstBotBudgetCap(reserveState,reserveSettings,"a","dex:10")===2300,"Last required slot can use remainder");
+ reserveState.teams.a=[];reserveState.budgets.a=10000;
+ assert(P.lowBstBotBudgetCap(reserveState,{...reserveSettings,lowBstMinEnabled:false},"a","dex:10")===10000,"Disabled minimum no extra reserve");
+ assert(P.lowBstBotBudgetCap(reserveState,{winGoals:["bst"]},"a","dex:10")===10000,"Other goals unaffected");
+ reserveState.forcedBids={"dex:11":{teamId:"a",optionKey:"dex:11",amount:1000}};
+ assert(P.lowBstBotBudgetCap(reserveState,reserveSettings,"a","dex:10")===3700,"Reserve other forced obligations separately");
+ assert(voluntaryAllowed(reserveState,reserveSettings,"a","dex:10",9000),"Human voluntary bounds unchanged");
+
 
  const uncapped={winGoals:["lowBst"],lowBstMinEnabled:false,lowBstMaxEnabled:false};
  assert(lowLimits(uncapped).min===1&&teamCap(uncapped)===Infinity,"Both limits disabled");
