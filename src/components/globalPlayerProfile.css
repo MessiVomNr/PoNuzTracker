@@ -42,3 +42,26 @@ body .pnt-profile-swatches button[aria-pressed=true]{outline:2px solid #65d997;o
 .pnt-profile-footer>div{display:flex;gap:8px;margin-left:auto}
 body .pnt-profile-dialog button.pnt-profile-save{background:#226e4b;border-color:#65d997}
 @media(max-width:600px){body button.pnt-global-profile{padding:3px;right:8px}.pnt-global-profile>span:last-child{display:none}.pnt-profile-header,.pnt-profile-footer,.pnt-profile-scroll{padding:12px}.pnt-profile-avatars{grid-template-columns:repeat(auto-fill,minmax(65px,1fr))}}
+
+/* Accordion, themed generation chips, landscape previews and color editor. */
+.pnt-profile-section{border:1px solid #36506b;border-radius:12px;margin:12px 0;overflow:hidden;background:#142238}
+body .pnt-profile-dialog button.pnt-section-toggle{width:100%;justify-content:space-between;border:0;border-radius:0;padding:13px 15px;background:#1a2c43;text-align:left}
+.pnt-section-toggle>span{display:flex;gap:8px;align-items:center;color:#b9c9dd;font-size:12px}
+.pnt-section-mini i{width:23px;height:23px;border:1px solid #7c91a7;border-radius:50%;display:inline-block}
+.pnt-section-body{padding:12px}
+.pnt-profile-filter{flex-direction:column;align-items:stretch}
+.pnt-gen-filter{display:flex;flex-wrap:wrap;gap:5px}
+body .pnt-gen-filter button{flex:1;min-width:32px;padding:7px 5px}
+.pnt-scene-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:7px}
+body .pnt-scene-grid button{flex-direction:column;padding:5px;font-size:11px}
+.pnt-scene-grid button>span{width:100%;aspect-ratio:1.55;border-radius:6px;border:1px solid #647c93}
+.pnt-color-modes{margin:12px 0}
+.pnt-color-editor{padding:12px;margin:9px 0;background:#101e31;border:1px solid #36506b;border-radius:10px;min-width:0}
+.pnt-color-heading{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.pnt-color-chip{width:32px;height:32px;border-radius:8px;border:1px solid #74879c;flex-shrink:0}
+body .pnt-color-heading input{max-width:92px;margin:0 0 0 auto;font-family:monospace;text-transform:uppercase}
+.pnt-color-channel{display:grid;grid-template-columns:40px 1fr 30px;align-items:center;gap:8px;font-size:12px;margin-top:8px}
+body .pnt-profile-dialog .pnt-color-channel input[type=range]{appearance:auto;width:100%;margin:0;padding:0;height:20px;min-height:0;border:0;background:transparent}
+.pnt-color-channel span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.pnt-gradient-edit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(max-width:600px){.pnt-gradient-edit{grid-template-columns:1fr}.pnt-section-body{padding:9px}}
