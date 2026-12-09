@@ -1,20 +1,21 @@
+import {lowLimits} from "./draftBotPolicies";
 import {bstPokemonKey,loadDraftBaseStats} from "./draftBst";
-export const DRAFT_GOALS=[["bst","Höchste Gesamt-BST"],["lowBst","Niedrigste Gesamt-BST"],["count","Meiste Pokémon"],["sameType","Meiste Pokémon eines Typs"],["diverseTypes","Meiste verschiedene Typen"]];
+export const DRAFT_GOALS=[["bst","Höchste Gesamt-BST"],["lowBst","Niedrigste Durchschnitts-BST"],["count","Meiste Pokémon"],["sameType","Meiste Pokémon eines Typs"],["diverseTypes","Meiste verschiedene Typen"]];
 export function draftGoals(settings){
  const raw=Array.isArray(settings?.winGoals)?settings.winGoals:settings?.winCondition==="bst"?["bst"]:[];
- return DRAFT_GOALS.map(([key])=>key).filter(key=>raw.includes(key));
+ return raw.filter(key=>DRAFT_GOALS.some(([k])=>k===key)).slice(0,1);
 }
-export function rankDraftGoal(goal,teamIds,teams,data){
+export function rankDraftGoal(goal,teamIds,teams,data,settings={}){
  const rows=teamIds.map(tid=>{
   const team=teams?.[tid]||[],values=team.map(p=>data[bstPokemonKey(p)]);
   const types=new Map();
   values.forEach(v=>{(v?.types||[]).forEach(t=>types.set(t,(types.get(t)||0)+1));});
   let value=null;
   if(goal==="count")value=team.length;
-  else if(goal==="bst"||goal==="lowBst"){if(values.every(v=>Number.isFinite(v?.total)))value=values.reduce((sum,v)=>sum+v.total,0);}
+  else if(goal==="bst"||goal==="lowBst"){if(values.every(v=>Number.isFinite(v?.total)))value=values.reduce((sum,v)=>sum+v.total,0)/(goal==="lowBst"?Math.max(1,team.length):1);}
   else if(values.every(v=>v?.types?.length)){value=goal==="sameType"?Math.max(0,...types.values()):types.size;}
   const bestType=goal==="sameType"?[...types.entries()].filter(([,n])=>n===value).map(([t])=>t):[];
-  return {tid,value,bestType,eligible:team.length>0};
+  return {tid,value,bestType,eligible:goal==="lowBst"?team.length>=lowLimits(settings).min&&team.length<=lowLimits(settings).max:team.length>0};
  });
  if(rows.some(r=>r.value===null))return {complete:false,rows,winners:[]};
  rows.sort((a,b)=>Number(b.eligible)-Number(a.eligible)||(goal==="lowBst"?a.value-b.value:b.value-a.value));
