@@ -56,10 +56,11 @@ export function resolveConfigs(configs,s,classic,rng=Math.random){
   if(b1==="none"&&c.behavior1!=="none")throw Error("Zu wenige erlaubte Bot-Persönlichkeiten.");
   const secondary=c.difficulty==="veryhard";
   let b2="none";
-  if(secondary){b2=pool.includes(c.behavior2)&&c.behavior2!==b1?c.behavior2:c.behavior2==="none"?"none":pick([b1]);}
+  if(secondary){const secondaryPool=pool.filter(x=>x!==b1);b2=secondaryPool.includes(c.behavior2)?c.behavior2:c.behavior2==="none"?"none":secondaryPool[Math.floor(rng()*secondaryPool.length)]||"none";}
   return {...c,behavior1:b1,behavior2:b2};
  });
 }
+export const optionKeyOf=p=>p?.formKey?"mega:"+p.formKey:String(Number(p?.dexId)||0);
 export const pokemonKey=p=>p?.formKey||String(Number(p?.dexId)||0);
 const info=(p,data)=>data?.[pokemonKey(p)]||null;
 const counts=(team,data)=>{
@@ -82,7 +83,8 @@ const PROFILES={
 export function goalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highestTeamId=null,blind=false,rng=Math.random}){
  const goal=goalOf(s),pool=GOAL_BOTS[goal],tid=bot.teamId;
  if(!pool||!eligibleToBid(d,s,tid)||(!blind&&highestTeamId===tid))return {bid:0,score:0,reason:"Nicht berechtigt"};
- const team=d.teams?.[tid]||[],budget=Number(d.budgets?.[tid]||0),p=info(poke,data);
+ const team=d.teams?.[tid]||[],obligations=blind?Object.values(d.forcedBids||{}).filter(b=>b.teamId===tid&&b.optionKey!==optionKeyOf(poke)):[],budget=Number(d.budgets?.[tid]||0)-obligations.reduce((a,b)=>a+b.amount,0),p=info(poke,data);
+ if(budget<100||team.length+obligations.length>=teamCap(s))return {bid:0,score:0,reason:"Budget oder Teamplätze reserviert"};
  const remaining=Math.max(1,Number(d.totalPokemon||s.totalPokemon||1)-Number(d.auctionCountDone||0));
  const progress=clamp(1-remaining/Math.max(1,Number(d.totalPokemon||s.totalPokemon||1)),0,1);
  const competitors=(d.teamIds||[]).filter(x=>x!==tid).map(x=>d.teams?.[x]||[]);
@@ -97,7 +99,7 @@ export function goalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highe
  const a=PROFILES[goal][i],b=second>=0?PROFILES[goal][second]:a;
  const profile=a.map((v,k)=>(v*2+b[k])/3);
  let score=0,urgency=1,reserve=0,reason="";
- if(goal!=="count"&&!p)return {bid:0,score:0,reason:"Pokémon-Daten fehlen"};
+ if(goal!=="count"&&(!p||team.some(x=>!info(x,data))))return {bid:0,score:0,reason:"Pokémon-Daten fehlen"};
  if(goal==="bst"){
   score=p.total/450;
   if(i===0)score*=Math.pow(p.total/450,1.5);
@@ -124,13 +126,14 @@ export function goalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highe
   reason="+1 Pokémon";
  }else if(goal==="sameType"){
   const ordered=Object.keys(own).sort((a,b)=>own[b]-own[a]||a.localeCompare(b));
-  const target=ordered[0]||types[0];
+  const fixed=bot.targetType||null;
+  const target=(i===0||i===4)&&fixed?fixed:ordered[0]||types[0];
   const gain=Math.max(bestType(own),...types.map(t=>(own[t]||0)+1))-bestType(own);
   score=team.length?(types.includes(target)?1.2:gain?.8:.08):1;
   if(i===0||i===4)score=types.includes(target)?1.4:.04;
   if(i===2)score*=types.length===2?1.3:.85;
   if(i===5&&gain)score*=1.25;
-  if(i===7&&highestTeamId)score*=1.2;
+  if(i===7&&highestTeamId){const rival=counts(d.teams?.[highestTeamId]||[],data);if(types.some(t=>rival[t]===bestType(rival)))score*=1.35;}
   urgency+=clamp((oppMono-bestType(own))/5,0,.6)*progress;
   reason="Typ "+target+" · +"+gain;
  }else{
@@ -139,7 +142,7 @@ export function goalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highe
   if(i===1||i===6)score*=types.some(t=>!own[t]&&["ice","dragon","ghost","steel","fairy"].includes(t))?1.25:1;
   if(i===2)score*=fresh===2?1.3:.65;
   if(i===3)score*=Object.keys(own).length>=10?1.35:1;
-  if(i===5&&highestTeamId)score*=1.15;
+  if(i===5&&highestTeamId){const rival=counts(d.teams?.[highestTeamId]||[],data);if(types.some(t=>!rival[t]))score*=1.25;}
   urgency+=clamp((oppDiverse-Object.keys(own).length)/8,0,.6)*progress;
   reason="+"+fresh+" neue Typen";
  }
@@ -149,6 +152,7 @@ export function goalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highe
  const unit=Math.min(budget/expected,market*1.35);
  let cap=Math.min(budget-reserve,Math.max(100,unit*score*profile[0]*phase*urgency*skill));
  if(goal==="lowBst"&&team.length<lowLimits(s).min&&expected<=1.5)cap=budget-reserve;
+ if(goal==="lowBst")cap=Math.min(cap,budget-reserve);
  if(goal!=="lowBst"&&remaining===1)cap=budget;
  cap=Math.floor(cap/100)*100;
  const next=highestBid+100;
