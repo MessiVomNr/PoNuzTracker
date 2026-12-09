@@ -1,4 +1,4 @@
-import {PlayerAvatar} from "../components/GlobalPlayerProfile";
+import {PlayerAvatar,PlayerName} from "../components/GlobalPlayerProfile";
 import {friendlyError} from "../utils/friendlyError";
 import { GenerationStarter } from "../games/GenerationFilter";
 // src/online/OnlineGuessLobby.jsx
@@ -526,7 +526,7 @@ export default function OnlineGuessLobby() {
                   >
                     <div className="online-lobby-player-main">
                       <div>
-                        <strong style={{display:"flex",alignItems:"center",gap:8}}><PlayerAvatar avatar={player.avatar} name={getPlayerName(player)}/>{getPlayerName(player)}</strong>
+                        <strong style={{display:"flex",alignItems:"center",gap:8}}><PlayerAvatar avatar={player.avatar} name={getPlayerName(player)}/><PlayerName avatar={player.avatar} name={getPlayerName(player)}/></strong>
                         <span>
                           {playerUid === room?.hostId ? "Host" : "Spieler"}
                           {playerUid === myUid ? " · Du" : ""}
