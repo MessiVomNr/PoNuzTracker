@@ -1,0 +1,131 @@
+# Bot-Lexikon – Taktiken & Bietverhalten
+
+Taktik: Interesse, Budget und Preisgrenze. Bietverhalten: Zeitpunkt und Gebotsschritt innerhalb der taktischen Grenzen. Beide können unabhängig ausgewählt werden. Zufall wählt aus dem erlaubten Pool; Keine bedeutet Grundstrategie bzw. normale Gebotsausführung.
+
+Die folgenden 67 Taktiken und 20 Bietverhalten entsprechen den zentralen Beschreibungen der Webseite. Interne IDs und tatsächliche Botnamen bleiben unverändert.
+
+## Klassischer Draft
+
+| Taktik | Beschreibung |
+|---|---|
+| Starterfreund | Bevorzugt Starter und erhöht dafür seine Zahlungsbereitschaft. |
+| Raushauer | Gibt früh mehr Geld aus, behält aber eine Reserve für spätere Angebote. |
+| Sniper | Kompatibilitätseintrag aus dem alten System. In neuen Drafts neutrale Taktik; das eigentliche Timing und die Gebotsschritte kommen aus dem Bietverhalten. |
+| Sammler | Bietet häufiger auf besondere Pokémon. |
+| Dominanzstratege | Bietet häufiger und akzeptiert höhere Preise. Die tatsächliche Gebotsschrittgröße bestimmt das Bietverhalten. |
+| Chaosstratege | Bietet unvorhersehbarer und mit wechselnder Risikobereitschaft. |
+| Meta-Stratege | Bevorzugt besonders starke oder seltene Pokémon. |
+| Anti-Meta-Stratege | Meidet teure Spezial-Pokémon und sucht Alternativen. |
+| Konkurrenzorientierter | Erhöht bei umkämpften Auktionen den Druck. |
+| Konterspieler | Derzeit ohne eigene zusätzliche Taktikregel; verwendet die klassische Grundstrategie. |
+| Spätstarter | Spart früh und wird gegen Ende aktiver. |
+| Frühstarter | Steigt früh in Auktionen ein. |
+| Absicherer | Hält eine größere Budgetreserve zurück. |
+| Risikospieler | Akzeptiert kleinere Reserven und höhere Risiken. |
+| Paniker | Wird bei knappen Gelegenheiten aggressiver. |
+| Taktiker | Bietet selektiver und passt seine Zahlungsbereitschaft leicht an. |
+| Blockierer | Erhöht im Endspiel gezielt den Bietdruck. |
+| Fanboy | Zeigt erhöhtes Interesse an besonderen Pokémon. |
+| Endspielstratege | Steigert den Druck in den letzten Auktionen. |
+| Anpassungsstratege | Nutzt die gemeinsame adaptive Budget- und Marktlogik der klassischen Bots; derzeit ohne eigene Zusatzregel. |
+| Störenfried | Erhöht vor allem spät den Bietdruck. |
+| Revanchist | Bietet bei hohen Konkurrenzgeboten aggressiver. |
+| Pingpong | Kompatibilitätseintrag aus dem alten System. In neuen Drafts neutrale Taktik; das eigentliche Timing und die Gebotsschritte kommen aus dem Bietverhalten. |
+| Nachahmer | Kompatibilitätseintrag aus dem alten System. In neuen Drafts neutrale Taktik; das eigentliche Timing und die Gebotsschritte kommen aus dem Bietverhalten. |
+| Saboteur | Versucht vor allem im Endspiel andere zu überbieten. |
+| Mitläufer | Kompatibilitätseintrag aus dem alten System. In neuen Drafts neutrale Taktik; das eigentliche Timing und die Gebotsschritte kommen aus dem Bietverhalten. |
+| Verweigerer | Meidet besondere Pokémon und setzt auf normale Arten. |
+
+## Höchste BST (Summe oder Durchschnitt)
+
+| Taktik | Beschreibung |
+|---|---|
+| Kraftpaket | Bevorzugt hohe Einzel-BST, mit einer Preisgrenze für effiziente Käufe. |
+| Effizienzstratege | Vergleicht BST und Kaufpreis und meidet überteuerte Angebote. |
+| Rechner | Berücksichtigt den Rückstand zur führenden BST-Wertung (Summe oder Durchschnitt). |
+| Legendenjäger | Bevorzugt Pokémon ab 580 BST, unabhängig vom Legendär-Status; kauft auch Alternativen. |
+| BST-Sammler | Sammelt möglichst viele günstige BST-Punkte. |
+| Aufholjäger | Erhöht die Zahlungsbereitschaft bei Rückstand im Endspiel. |
+| Spitzenblockierer | Bietet verstärkt gegen führende Teams bei starken Angeboten. |
+| Geduldsstratege | Kauft zurückhaltend am Anfang und nutzt spätere Angebote. |
+
+## Niedrigste Durchschnitts-BST
+
+| Taktik | Beschreibung |
+|---|---|
+| Minimalwertjäger | Bevorzugt sehr schwache Pokémon. Nach Erreichen der Mindestanzahl muss jeder freiwillige Kauf den Durchschnitt senken. |
+| Schwächensucher | Bietet stärker auf niedrige BST. |
+| Abwartender | Wartet auf schwache Angebote, nutzt besonders günstige BST auch früh. |
+| Mindestteamsicherer | Priorisiert die Mindestteamgröße, ohne unnötig starke Pokémon zu kaufen. |
+| Schwächen-Investor | Investiert besonders viel in schwache Pokémon mit Restreserve. |
+| Risikojäger | Wählt sehr niedrige BST selektiv und riskiert fehlende Käufe. |
+| Statistiker | Berücksichtigt knappe Teamplätze und die Verteilung niedriger BST. |
+| Durchschnittsduellant | Vergleicht den künftigen Durchschnitt mit qualifizierten Gegnern. |
+
+## Meiste Pokémon
+
+| Taktik | Beschreibung |
+|---|---|
+| Mengensammler | Bietet regelmäßig auf günstige zusätzliche Pokémon. |
+| Schnäppchenjäger | Sucht niedrige Kaufpreise und vermeidet Bietkriege. |
+| Hamsterer | Versucht früh viele Pokémon zu sammeln. |
+| Sparfuchs | Kalkuliert einen günstigen Preis pro verbleibender Gelegenheit. |
+| Endspurtsammler | Spart für spätere günstige Käufe. |
+| Konkurrenzjäger | Reagiert auf Rückstände bei der Pokémon-Anzahl. |
+| Preisdrücker | Nutzt günstige Preise relativ zum Marktanker. |
+| Vorsprungssicherer | Verteidigt den Vorsprung gegen direkte Konkurrenten. |
+
+## Meiste Pokémon eines Typs
+
+| Taktik | Beschreibung |
+|---|---|
+| Monotyp-Spezialist | Konzentriert sich auf einen vorab gewählten Typ. |
+| Flexibler Typenjäger | Legt sich anhand seiner Käufe auf einen starken Typ fest. |
+| Dualtyp-Jäger | Bevorzugt Pokémon mit zwei Typen. |
+| Häufigkeitsexperte | Bevorzugt häufige Typen des erlaubten Pokémon-Pools. |
+| Typentreuer | Bleibt seinem Zieltyp treu und bietet dafür energisch. |
+| Typenwechsler | Nutzt Typen, die den aktuellen Höchstwert im Team erhöhen. |
+| Monotyp-Sparer | Kauft passende Typen möglichst günstig. |
+| Typenblockierer | Achtet zusätzlich auf die Typen direkter Konkurrenten. |
+
+## Meiste verschiedene Typen
+
+| Taktik | Beschreibung |
+|---|---|
+| Vielfaltssammler | Bewertet die Anzahl neuer Typen pro Pokémon. |
+| Exotenjäger | Priorisiert seltene, noch fehlende Typen. |
+| Kombinationsjäger | Bevorzugt zwei neue Typen mit einem Kauf. |
+| Lückenfüller | Konzentriert sich später auf verbleibende Typenlücken. |
+| Vielfaltssparer | Sammelt neue Typen mit niedrigen Kaufpreisen. |
+| Vielfaltsblockierer | Beachtet eigene neue Typen und die Typenlücken der Konkurrenz. |
+| Typenplaner | Priorisiert schwer ersetzbare, noch fehlende Typen. |
+| Vielfaltssprinter | Versucht früh viele verschiedene Typen zu sammeln. |
+
+## Globale Bietverhalten
+
+| Bietverhalten | Beschreibung |
+|---|---|
+| Blitzbieter | Reagiert sofort auf taktisch geeignete Angebote. |
+| Sniper | Bietet kurz vor Ablauf des Timers. |
+| Geduldiger | Wartet einen großen Teil der Gebotszeit ab. |
+| Pingpong | Antwortet besonders schnell auf Gegengebote. |
+| Zögerer | Reagiert mit wechselnder Verzögerung. |
+| Minimalist | Erhöht immer um 100 €. |
+| Sprungbieter | Erhöht um 200–500 €, sofern erlaubt. |
+| Deckelbieter | Nutzt einen großen Teil der erlaubten Preisgrenze. |
+| Stufensteigerer | Erhöht seine Schritte bei längerem Bietduell. |
+| Präzisionsbieter | Passt den Schritt an die verbleibende Preisspanne an. |
+| Rivale | Reagiert schneller gegen seinen festen Rivalen. |
+| Revanche | Reagiert schneller gegen den letzten Gegner, der ihn öffentlich überboten hat. |
+| Spitzenjäger | Reagiert schneller gegen das führende Team. |
+| Duellierer | Antwortet schnell bei wiederholten Gegengeboten. |
+| Mitläufer | Wartet bei der Eröffnung länger. |
+| Eröffner | Bietet besonders früh bei noch offenen Angeboten. |
+| Schattenspieler | Späte, kleine Gebotsschritte. |
+| Rhythmuswechsler | Wechselt den Stil je Auktion. |
+| Zufallschaot | Wählt zufällig einen zulässigen Bietstil. |
+| Ruhepol | Gleichmäßige Reaktion und moderate Schritte. |
+
+Pflichtblinds sind unabhängig von der Taktik. Bei verdeckten Geboten bleibt die Gebotshöhe taktisch bestimmt. Rivalen kennen keine fremden Geheimgebote. Bei Durchschnittszielen dürfen freiwillige Käufe den Durchschnitt nach Erreichen der Mindestanzahl nicht verschlechtern. Vier frühere Timing-Taktiken bleiben als neutrale Kompatibilitätseinträge erhalten.
+
+Auf der Website über den Button Bot-Lexikon auf der Versus-Startseite und im Draft erreichbar. Musik-Auswahl verwendet nun eigene Dropdowns für Generationen 1–7 (vorhandene Audiodateien) und den Draft-Musikmodus.
