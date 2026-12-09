@@ -2,7 +2,7 @@
 export const BID_STYLES={
  blitz:["Blitzbieter","Reagiert sofort auf taktisch geeignete Angebote."],sniper:["Sniper","Bietet kurz vor Ablauf des Timers."],patient:["Geduldiger","Wartet einen großen Teil der Gebotszeit ab."],pingpong:["Pingpong","Antwortet besonders schnell auf Gegengebote."],hesitant:["Zögerer","Reagiert mit wechselnder Verzögerung."],
  minimal:["Minimalist","Erhöht immer um 100 €."],jump:["Sprungbieter","Erhöht um 200–500 €, sofern erlaubt."],ceiling:["Deckelbieter","Nutzt einen großen Teil der erlaubten Preisgrenze."],steps:["Stufensteigerer","Erhöht seine Schritte bei längerem Bietduell."],precision:["Präzisionsbieter","Passt den Schritt an die verbleibende Preisspanne an."],
- rival:["Rivale","Reagiert schneller gegen seinen festen Rivalen."],revenge:["Revanche","Reagiert schneller gegen den letzten öffentlichen Auktionsgewinner."],leader:["Spitzenjäger","Reagiert schneller gegen das führende Team."],duel:["Duellierer","Antwortet schnell bei wiederholten Gegengeboten."],
+ rival:["Rivale","Reagiert schneller gegen seinen festen Rivalen."],revenge:["Revanche","Reagiert schneller gegen den letzten Gegner, der ihn öffentlich überboten hat."],leader:["Spitzenjäger","Reagiert schneller gegen das führende Team."],duel:["Duellierer","Antwortet schnell bei wiederholten Gegengeboten."],
  follower:["Mitläufer","Wartet bei der Eröffnung länger."],opener:["Eröffner","Bietet besonders früh bei noch offenen Angeboten."],shadow:["Schattenspieler","Späte, kleine Gebotsschritte."],rhythm:["Rhythmuswechsler","Wechselt den Stil je Auktion."],random:["Zufallschaot","Wählt zufällig einen zulässigen Bietstil."],calm:["Ruhepol","Gleichmäßige Reaktion und moderate Schritte."]
 };
 export const bidStyleLabel=v=>BID_STYLES[v]?.[0]||(v==="zufall"?"Zufall":"Keine");
@@ -37,7 +37,7 @@ export function executeBidStyle({bot,plan,highestBid=0,highestTeamId=null,second
  case "rival":delay=!blind&&highestTeamId&&highestTeamId===bot.rivalTeamId?120:normal+250;break;
  case "revenge":delay=!blind&&highestTeamId&&highestTeamId===lastWinner?140:normal+250;break;
  case "leader":delay=!blind&&highestTeamId&&highestTeamId===leader?150:normal+250;break;
- case "duel":delay=!blind&&highestBid&&step>=2?170:normal;break;
+ case "duel":delay=!blind&&highestBid&&step>=2&&highestTeamId===lastWinner?170:normal;break;
  case "follower":delay=highestBid?normal:total*.65;break;
  case "opener":delay=highestBid?normal:160;break;
  case "shadow":delay=total*.78;amount=highestBid+100;break;
