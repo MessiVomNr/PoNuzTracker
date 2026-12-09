@@ -15,6 +15,7 @@ import PokemonInfo from "./pages/PokemonInfo";
 import Pokedex from "./pages/Pokedex";
 import GlobalEscapeMenu from "./components/GlobalEscapeMenu";
 import GlobalMusic from "./components/GlobalMusic";
+import GlobalPlayerProfile from "./components/GlobalPlayerProfile";
 import MoveDex from "./pages/MoveDex";
 import MoveDetail from "./pages/MoveDetail";
 import TMStory from "./pages/TMStory";
@@ -79,6 +80,7 @@ function AppContent() {
     <>
       <GlobalEscapeMenu />
       <GlobalMusic />
+      <GlobalPlayerProfile />
       <StarterThemeProvider key={location.pathname}>
       <Routes>
         <Route path="/" element={<HomeMode />} />
