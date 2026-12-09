@@ -1620,10 +1620,11 @@ const teamIds = useMemo(() => {
     draft?.current?.dexId,
     draft?.current?.formKey,
     JSON.stringify((currentOptions || []).map((p) => getPokemonAuctionKey(p))),
-  liveGoalData,
   ]);
 
   const myBlindBid = myTeamId ? draft?.blindBids?.[myTeamId] || null : null;
+  const currentForced=Object.values(draft.forcedBids||{});
+  const nextBlindTeam=(draft.teamIds||[]).map((_,i)=>draft.teamIds[((draft.blindCursor||0)+i)%draft.teamIds.length]).find(tid=>eligibleToBid(draft,settings,tid));
   const [teamNameInput, setTeamNameInput] = useState("");
   const [settingsModal, setSettingsModal] = useState(null); // "basic" | "auction" | "pool"
   const [teamModal, setTeamModal] = useState(null); // { tid, slotIdx }
@@ -3577,15 +3578,7 @@ function makeSimpleBlindBotBidAmount(bot, budgetRaw, poke) {
     ? picksLeft <= Math.max(1, getRoundOptionsFromDraft(draft).length)
     : picksLeft <= 1;
 
-  return makeSmartBotBidAmount({
-    bot,
-    budgetRaw,
-    poke,
-    highestBidRaw: 0,
-    picksLeftRaw: picksLeft,
-    isFinalRound,
-    isBlind: true,
-  });
+  return decideBotBid({bot,myBudget:budgetRaw,highestBid:0,highestTeamId:null,blind:true,picksLeft,totalRounds:draft.totalPokemon,activeTeamCount:(draft.teamIds||[]).filter(tid=>eligibleToBid(draft,settings,tid)).length,avgPrice:Object.values(draft.budgets||{}).reduce((a,b)=>a+Number(b||0),0)/Math.max(1,picksLeft*(isBlindMultiMode?currentOptions.length:1)),specialFlags:getSpecialFlags(Number(poke?.dexId||0),{isMega:!!poke?.formKey}),evoMaxTotal:liveGoalData[bstPokemonKey(poke)]?.total,myTeamSize:(draft.teams?.[bot.teamId]||[]).length})||0;
 }
 
 function scorePokemonForBotChoice(bot, poke) {
@@ -3669,8 +3662,11 @@ useEffect(() => {
     const chosenOption = isBlindMultiMode ? chooseBotBlindOption(bot, options) : options[0];
     if (!chosenOption) return;
 
-    const amount = makeSimpleBlindBotBidAmount(bot, budget, chosenOption);
-    if (amount < 100) return;
+    let amount = makeSimpleBlindBotBidAmount(bot, budget, chosenOption);
+    const optionKey=getPokemonAuctionKey(chosenOption);
+    const reserved=Object.values(draft.forcedBids||{}).filter(b=>b.teamId===bot.teamId&&b.optionKey!==optionKey).reduce((a,b)=>a+b.amount,0);
+    amount=Math.min(amount,botMaxBidFromBudget(budget-reserved));
+    if (amount < 100||!voluntaryAllowed(draft,settings,bot.teamId,optionKey,amount)) return;
 
     // Runde 1 und Folgerunden: Bots bieten immer früh genug.
     // Gestaffelt, damit Firestore nicht alle Writes exakt gleichzeitig bekommt.
@@ -3712,6 +3708,7 @@ useEffect(() => {
   JSON.stringify(draft?.budgets || {}),
   JSON.stringify(draft?.blindBids || {}),
   JSON.stringify((currentOptions || []).map((p) => getPokemonAuctionKey(p))),
+  liveGoalData,
 ]);
 
 async function forceBotStartFromSpectator() {
@@ -3860,7 +3857,8 @@ useEffect(() => {
   );
 
   // key verhindert Spam bei gleichen states
-  const key = `${draft.current.dexId}|hb${hb}|ht${ht}|left${picksLeft}|hs${draft.hasStarted ? 1 : 0}|data${Object.keys(liveGoalData).join(",")}`;
+  const sniperWindow=remainingSec<=2?"late":"early";
+  const key = `${getPokemonAuctionKey(draft.current)}|hb${hb}|ht${ht}|left${picksLeft}|hs${draft.hasStarted ? 1 : 0}|data${Object.keys(liveGoalData).join(",")}|${sniperWindow}`;
   if (lastBotReactKeyRef.current === key) return;
   lastBotReactKeyRef.current = key;
 
@@ -3999,14 +3997,7 @@ const totalBudgetRemaining = teamIdsAll.reduce((sum, tid) => {
 }, 0);
 
 // Verbleibende Picks (wie viele Pokémon fehlen über alle Teams)
-const remainingMons = Math.max(
-  1,
-  teamIdsAll.reduce((sum, tid) => {
-    const teamSize = (teamsObj?.[tid] || []).length;
-    const missing = Math.max(0, monsPerTeam - teamSize);
-    return sum + missing;
-  }, 0)
-);
+const remainingMons = Math.max(1,picksLeft);
 
 // 🌍 echter Marktpreis
 const avgPrice = totalBudgetRemaining / remainingMons;
@@ -4025,6 +4016,7 @@ const avgPrice = totalBudgetRemaining / remainingMons;
     highestTeamBudget: Number(draft.budgets?.[ht] ?? 0),
     remainingSec,
     myTeamSize: (draft.teams?.[b.teamId] ?? []).length,
+    totalRounds: draft.totalPokemon,activeTeamCount:teamIdsAll.filter(tid=>eligibleToBid(draft,settings,tid)).length,
   });
 
   const bid = Number(suggestedBid || 0);
@@ -4156,6 +4148,7 @@ if (opening) {
   JSON.stringify(teamOwners || {}),
   settings?.participants,
   liveGoalData,
+  remainingSec<=2,
 ]);
 
   // ===== Host-only timer tick + award =====
@@ -4212,8 +4205,8 @@ if (opening) {
       return;
     }
 
-    const bidsObj = {...(d.blindBids||{})};
-    for(const f of Object.values(d.forcedBids||{})){const v=bidsObj[f.teamId];if(!v||v.optionKey!==f.optionKey||v.amount<f.amount)bidsObj["forced:"+f.optionKey]=f;}
+    const bidsObj = Object.fromEntries(Object.entries(d.blindBids||{}).filter(([tid,b])=>voluntaryAllowed(d,s,tid,b.optionKey,Number(b.amount))));
+    for(const f of Object.values(d.forcedBids||{})){const v=bidsObj[f.teamId];if(!v||v.optionKey!==f.optionKey||v.amount<f.amount)bidsObj["forced:"+f.optionKey]=f;else if(v.amount===f.amount)bidsObj[f.teamId]={...v,updatedAtMs:0,forced:true};}
     const budgetsNow = d.budgets || {};
     const optionKeys = options.map((p) => getPokemonAuctionKey(p)).filter(Boolean);
     const singleOptionKey = optionKeys[0] || "";
@@ -4237,6 +4230,7 @@ if (opening) {
             optionKey: resolvedOptionKey,
             amount,
             updatedAtMs: Number(b?.updatedAtMs || 0),
+            forced:!!b.forced,
             valid: !!teamId && amount >= 100 && amount <= budget && eligibleToBid(d,s,teamId),
           };
         })
@@ -4260,7 +4254,7 @@ if (opening) {
 
         if (useLoserCompensation) {
           for (const bid of validBids) {
-            if (bid.teamId && bid.teamId !== top.teamId) {
+            if (bid.teamId && bid.teamId !== top.teamId && !bid.forced) {
               overbidLosersByTeam.set(bid.teamId, {
                 teamId: bid.teamId,
                 price: Number(bid.amount || 0),
@@ -4331,7 +4325,7 @@ if (opening) {
         const teamId = loser.teamId;
         const price = Number(loser.price || 0);
         const budget = Number(budgetsNow?.[teamId] ?? 0);
-        if (price < 100 || budget < price) continue;
+        if (price < 100 || budget < price || !eligibleToBid(d,s,teamId)) continue;
 
         // Ausgleich kommt NUR aus derselben Blind-Multi-Auswahl.
         // Keine Duplikate in derselben Runde: Was ein Gewinner oder ein anderer Ausgleich schon bekommen hat,
@@ -4375,7 +4369,9 @@ if (opening) {
     // Blind-Draft zählt nach Bietrunden, nicht nach Anzahl der vergebenen Pokémon.
     const nextAuctionCount = Number(d.auctionCountDone || 0) + 1;
     const totalPokemon = Number(d.totalPokemon ?? s.totalPokemon ?? 12);
-    const doneByCount = nextAuctionCount >= totalPokemon;
+    const projectedBudgets={...budgetsNow},projectedTeams={...(d.teams||{})};
+    for(const w of awardedPokemon){projectedBudgets[w.teamId]-=w.price;projectedTeams[w.teamId]=[...(projectedTeams[w.teamId]||[]),w.poke];}
+    const doneByCount = nextAuctionCount >= totalPokemon || !(d.teamIds||[]).some(tid=>eligibleToBid({budgets:projectedBudgets,teams:projectedTeams},s,tid));
 
     const startIdx = nextSearchStartIdx;
     const secondsPerBid = clampInt(s.secondsPerBid ?? 10, 5, 60);
@@ -4412,7 +4408,7 @@ if (opening) {
       const d2 = a2.draft || {};
       const liveOptions = getRoundOptionsFromDraft(d2).map((p) => getPokemonAuctionKey(p)).join(",");
       const oldOptions = options.map((p) => getPokemonAuctionKey(p)).join(",");
-      if (liveOptions !== oldOptions) return;
+      if (liveOptions !== oldOptions || d2.auctionCountDone!==d.auctionCountDone || JSON.stringify(d2.blindBids||{})!==JSON.stringify(d.blindBids||{})) return;
 
       const budgets = { ...(d2.budgets || {}) };
       const teams = { ...(d2.teams || {}) };
@@ -6175,6 +6171,9 @@ function teamTitle(tid) {
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center" }}>
                       <div style={{ fontWeight: 900 }}>
   {teamTitle(tid)} {mine ? "(du)" : ""}
+  {currentForced.some(b=>b.teamId===tid)&&<span style={{marginLeft:7,color:"#f5d477",fontSize:12,fontWeight:900}}>BLIND · {currentForced.filter(b=>b.teamId===tid).reduce((a,b)=>a+b.amount,0)}€</span>}
+  {goalOf(settings)==="lowBst"&&<div style={{fontSize:12,color:"#a6c7ff"}}>{(draft.teams?.[tid]||[]).length}/{lowLimits(settings).max} Pokémon · min. {lowLimits(settings).min}{(draft.teams?.[tid]||[]).length>0&&(draft.teams[tid]||[]).every(p=>liveGoalData[bstPokemonKey(p)]?.total)? " · Ø "+((draft.teams[tid]||[]).reduce((a,p)=>a+liveGoalData[bstPokemonKey(p)].total,0)/draft.teams[tid].length).toFixed(1):""}</div>}
+  {settings.hideRandomBots===false&&draft.bots?.some(b=>b.teamId===tid)&&<div style={{fontSize:11,opacity:.8}}>{draft.bots.find(b=>b.teamId===tid)?.behavior1}</div>}
   {String(teamOwners?.[tid] || "").startsWith("bot:") ? (
     <span style={{ marginLeft: 8, fontSize: 11, opacity: 0.8 }}>(BOT)</span>
   ) : null}
@@ -6334,6 +6333,8 @@ function teamTitle(tid) {
                         <div>
                           <div style={{ fontSize: 12, opacity: 0.85, marginTop: 6 }}>
                             {isBlindMode ? "Dein verdecktes Gebot" : "Höchstgebot"}
+{draft.forcedBids?.[getPokemonAuctionKey(displayPokemon)]&&<div style={{color:"#f5d477",fontWeight:900}}>Pflichtblind: {teamTitle(draft.forcedBids[getPokemonAuctionKey(displayPokemon)].teamId)} · {draft.forcedBids[getPokemonAuctionKey(displayPokemon)].amount}€</div>}
+{currentForced.length>0&&nextBlindTeam&&<div style={{opacity:.75}}>Nächster Blind (vorläufig): {teamTitle(nextBlindTeam)}</div>}
                           </div>
 
                           <div
@@ -6660,7 +6661,7 @@ function teamTitle(tid) {
                 <button
                   onClick={() => submitBid()}
                   style={{ ...btnPrimary, opacity: myTeamId ? 1 : 0.5 }}
-                  disabled={!myTeamId}
+                  disabled={!myTeamId||!eligibleToBid(draft,settings,myTeamId)}
                   title={
                     myTeamId
                       ? (isBlindMode ? "Verdecktes Gebot abgeben oder ändern" : "Muss höher sein als das aktuelle Höchstgebot")
@@ -6983,7 +6984,7 @@ function teamTitle(tid) {
               <strong>{DRAFT_GOALS.find(([key])=>key===goal)?.[1]}</strong>
               {goal!=="count"&&!resultData?<span>Pokémon-Daten werden geladen …</span>:!ranking.complete?<div>Daten fehlen. <button style={btnGhostSmall} onClick={()=>setBstRetry(v=>v+1)}>Erneut laden</button></div>:<>
                 <div style={{fontWeight:950,fontSize:20,color:"#f5d477"}}>{ranking.winners.length?ranking.winners.map(teamTitle).join(" & ")+" gewinnt"+(ranking.winners.length>1?" gemeinsam":"")+"!":"Keine gewerteten Teams"}</div>
-                {ranking.rows.map(row=><div key={row.tid} style={{display:"flex",justifyContent:"space-between",gap:10,padding:8,borderRadius:8,background:ranking.winners.includes(row.tid)?"#574722":"#101b2b"}}><span>{teamTitle(row.tid)}{row.bestType.length?" · "+row.bestType.map(getTypeLabel).join(", "):""}</span><b>{row.eligible?row.value.toLocaleString("de-DE",{maximumFractionDigits:2}):"Nicht gewertet"}{goal==="bst"||goal==="lowBst"?" BST":""}</b></div>)}
+                {ranking.rows.map(row=><div key={row.tid} style={{display:"flex",justifyContent:"space-between",gap:10,padding:8,borderRadius:8,background:ranking.winners.includes(row.tid)?"#574722":"#101b2b"}}><span>{teamTitle(row.tid)}{row.bestType.length?" · "+row.bestType.map(getTypeLabel).join(", "):""}</span><b>{row.eligible?row.value.toLocaleString("de-DE",{maximumFractionDigits:2}):"Nicht gewertet"}{row.eligible&&(goal==="bst"||goal==="lowBst")?(goal==="lowBst"?" Ø BST":" BST"):""}</b></div>)}
               </>}
             </div>;})}
           </div>:<div style={{ opacity: 0.85, marginBottom: 10 }}>Jetzt kann jeder sein Team in der ROM nachbauen.</div>}
@@ -7053,7 +7054,7 @@ if (!showDraftedAsIs) {
                     <div style={{ fontWeight: 900 }}>{bstMode&&resultTotals&&bstRanking.complete?bstRow.rank+". ":""}{teamTitle(tid)}{bstWinner?" · Sieger":""}</div>
                     <div style={{ fontWeight: 900, opacity: 0.9 }}>{money}€ übrig</div>
                   </div>
-{showBst&&<div style={{fontSize:20,fontWeight:950,marginTop:8,color:bstWinner?"#f5d477":"#a6c7ff"}}>Gesamt-BST: {resultTotals&&bstRow?.total!=null?bstRow.total.toLocaleString("de-DE"):"–"}</div>}
+{showBst&&<div style={{fontSize:20,fontWeight:950,marginTop:8,color:bstWinner?"#f5d477":"#a6c7ff"}}>{goalOf(settings)==="lowBst"?"Ø BST":"Gesamt-BST"}: {resultTotals&&bstRow?.total!=null&&team.length?(goalOf(settings)==="lowBst"?bstRow.total/team.length:bstRow.total).toLocaleString("de-DE",{maximumFractionDigits:2}):"–"}{goalOf(settings)==="lowBst"&&<div style={{fontSize:12}}>{team.length}/{lowLimits(settings).max} Pokémon · {team.length<lowLimits(settings).min?"Nicht gewertet":"Mindestanzahl erreicht"}</div>}</div>}
 {botInfo && (
   <div style={{ opacity: 0.85, fontSize: 12, marginTop: 2 }}>
     Bot: <b>{botInfo.diff}</b> — Verhalten: <b>{botInfo.b1Text}</b>
