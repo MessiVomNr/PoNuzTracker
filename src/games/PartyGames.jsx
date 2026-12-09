@@ -74,7 +74,9 @@ export default function PartyGames({kind}){
   if(!room||!db)return;
   return onSnapshot(doc(db,"partyGameRooms",room),snap=>{if(snap.exists())setState(snap.data());else setError("Raum nicht gefunden.");},e=>setError(friendlyError(e)));
  },[room]);
- const player=online?state?.players?.indexOf(uid):state?.turn;
+ 
+ useEffect(()=>{const refresh=()=>{if(!state&&!room)setPlayerNames(old=>old.map((n,i)=>i===0?defaultPlayerName():n));};window.addEventListener("pnt-profile-changed",refresh);return()=>window.removeEventListener("pnt-profile-changed",refresh);},[state,room]);
+const player=online?state?.players?.indexOf(uid):state?.turn;
  const active=state&&(!online||player===state.turn);
  function build(){
   if(guess){
