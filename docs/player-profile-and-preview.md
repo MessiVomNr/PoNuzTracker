@@ -24,3 +24,6 @@ Werte nicht in Git einchecken. Speichern und Preview neu deployen (React-Scripts
 Preview: https://feature-draft-bot-overhaul.ponuztracker.pages.dev
 
 11 direkte Logikprüfungen erfolgreich (Profilmigration, Name, Avatar, unabhängige Spielnamen und Fehlerübersetzung). Kein tatsächlicher Firebase-Lobby-Test; Cloudflare-Konfiguration muss im Dashboard überprüft werden. Master unverändert.
+
+## Preview-Neubau
+Nach dem Eintragen der sechs Preview-Variablen wurde ein erneuter Build angestoßen. Vor dem Test die Werte mit Production vergleichen; API-Key und Storage-Bucket waren in den zuletzt gezeigten Screenshots noch unterschiedlich. Keine Zugangsdaten in Git speichern.
