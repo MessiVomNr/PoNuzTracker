@@ -239,7 +239,7 @@ export async function getRoom(roomId) {
   return { id: snap.id, ...snap.data() };
 }
 
-export function subscribeRoom(roomId, cb) {
+export function subscribeRoom(roomId, cb, onError) {
   const rid = normalizeRoomId(roomId);
   if (!rid) {
     cb(null);
@@ -248,7 +248,7 @@ export function subscribeRoom(roomId, cb) {
 
   return onSnapshot(roomRef(rid), (snap) => {
     cb(snap.exists() ? { id: snap.id, ...snap.data() } : null);
-  });
+  },error=>{if(onError)onError(error);else console.warn("[Versus]",error);});
 }
 
 /**
