@@ -1,56 +1,49 @@
 body button.pnt-bot-guide-trigger{font:inherit;font-weight:750;color:#c9e8ff;border:1px solid #536e8a;background:#1a2c43;border-radius:9px;padding:9px 14px;cursor:pointer}
-.pnt-bot-guide{box-sizing:border-box;width:min(940px,calc(100vw - 24px));max-height:90dvh;padding:0;border:1px solid #49617e;border-radius:18px;background:#142236;color:#eef6ff;overflow:hidden;box-shadow:0 20px 70px #0009;font-family:inherit;text-align:left}
+.pnt-bot-guide{box-sizing:border-box;width:min(760px,calc(100vw - 32px));max-height:86dvh;padding:0;border:1px solid #405873;border-radius:15px;background:#111e30;color:#eef6ff;overflow:hidden;box-shadow:0 20px 70px #0009;font-family:inherit;text-align:left}
+dialog.pnt-bot-guide{position:fixed;inset:0;margin:auto;height:fit-content}
 .pnt-bot-guide[open]{display:flex;flex-direction:column}
-.pnt-bot-guide::backdrop{background:#020817b8;backdrop-filter:blur(4px)}
+.pnt-bot-guide::backdrop{background:#020817a8;backdrop-filter:blur(3px)}
 .pnt-bot-guide *{box-sizing:border-box}
-.pnt-bot-guide-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:20px 22px;border-bottom:1px solid #354c65}
-.pnt-bot-guide-kicker{color:#7ee2bd;font-size:10px;font-weight:800;letter-spacing:1.6px}
-.pnt-bot-guide-header h2{margin:6px 0;font-size:24px;color:#f1f7ff;text-shadow:none}
-.pnt-bot-guide-header p{margin:0;color:#b8cce1;font-size:13px}
-.pnt-bot-guide-body{padding:18px 22px;overflow:auto;min-height:0;overscroll-behavior:contain}
-body .pnt-bot-guide button{appearance:none;display:inline-flex;justify-content:center;align-items:center;margin:0;padding:9px 12px;border:1px solid #435b77;border-radius:9px;min-width:0;min-height:0;background:#20354e;color:#eef6ff;font:inherit;font-size:13px;font-weight:700;cursor:pointer;box-shadow:none;transform:none}
-body .pnt-bot-guide button:hover{background:#294561;transform:none}
-body .pnt-bot-guide button[aria-pressed=true]{background:#235044;border-color:#65d9ad;color:#e5fff2}
-.pnt-bot-guide button:focus-visible,.pnt-bot-guide input:focus-visible{outline:2px solid #79d8ec;outline-offset:2px}
-.pnt-bot-guide-intro{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px}
-.pnt-bot-guide-intro>div{background:#102039;border:1px solid #364d69;border-radius:12px;padding:13px}
-.pnt-bot-guide-intro strong{color:#a6d9fc;font-size:15px}
-.pnt-bot-guide-intro>div+div strong{color:#b6e8d0}
-.pnt-bot-guide-intro p,.pnt-bot-guide-grid p,.pnt-bot-guide-note p{font-size:13px;line-height:1.55;color:#c0cfe0;margin:6px 0 0}
-.pnt-bot-guide-tabs{display:flex;gap:8px;margin-bottom:12px}
-.pnt-bot-guide-tabs button{flex:1}
-body .pnt-bot-guide input.pnt-bot-guide-search{width:100%;padding:11px 12px;border:1px solid #435b77;border-radius:9px;background:#0d192a;color:#eef6ff;font:inherit;font-size:14px;margin:0 0 10px}
-.pnt-bot-guide-filters{display:flex;flex-wrap:wrap;gap:6px}
-.pnt-bot-guide-count{font-size:12px;color:#aabed4;line-height:1.6;margin:13px 0}
-.pnt-bot-guide-group{margin:18px 0}
-.pnt-bot-guide-group-heading{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin:0 0 9px}
-.pnt-bot-guide-group-heading h3{margin:0;color:#e6f4ff;font-size:17px;text-shadow:none}
-.pnt-bot-guide-group-heading span{font-size:12px;color:#a5bad2}
-.pnt-bot-guide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.pnt-bot-guide-grid article{padding:12px;border:1px solid #364d69;border-radius:11px;background:#1b2e45}
-.pnt-bot-guide-grid h4{margin:0;color:#aee8ce;font-size:14px;text-shadow:none}
-.pnt-bot-guide-note{background:#102039;border:1px solid #3c6174;border-radius:12px;padding:13px;margin:16px 0 0}
-.pnt-bot-guide footer{display:flex;justify-content:flex-end;padding:12px 22px;border-top:1px solid #354c65}
-@media(max-width:600px){.pnt-bot-guide-header,.pnt-bot-guide-body,.pnt-bot-guide footer{padding:12px}.pnt-bot-guide-grid,.pnt-bot-guide-intro{grid-template-columns:1fr}.pnt-bot-guide-header h2{font-size:19px}}
-
-.pnt-bot-guide-intro{grid-template-columns:repeat(3,minmax(0,1fr))}.pnt-bot-guide-tabs{flex-wrap:wrap}.pnt-bot-guide-tabs button{min-width:120px}@media(max-width:600px){.pnt-bot-guide-intro{grid-template-columns:1fr}}
-
-.pnt-bot-guide-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
-.pnt-bot-guide-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0;color:#aabed4;font-size:12px}
+.pnt-bot-guide-header{flex:none;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:17px 20px;border-bottom:1px solid #2c4057}
+.pnt-bot-guide-header h2{margin:0;color:#eafff6;font-size:23px;line-height:1.2;font-weight:900;text-shadow:none}
+.pnt-bot-guide-header p{margin:4px 0 0;color:#9eb4ca;font-size:12px}
+.pnt-bot-guide-actions{display:flex;gap:6px;align-items:center;flex-shrink:0}
+body .pnt-bot-guide button{appearance:none;display:inline-flex;justify-content:center;align-items:center;margin:0;padding:7px 10px;border:1px solid #3c526c;border-radius:7px;min-width:0;min-height:0;background:#17283d;color:#e2ecf6;font-family:inherit;font-size:12px;font-weight:650;cursor:pointer;box-shadow:none;text-shadow:none;transform:none;line-height:1.4}
+body .pnt-bot-guide button:hover{background:#20364c;transform:none}
+.pnt-bot-guide button:focus-visible,.pnt-bot-guide input:focus-visible{outline:2px solid #76d8bb;outline-offset:2px}
+.pnt-guide-toolbar{flex:none;padding:0 20px;background:#111e30}
+.pnt-bot-guide-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid #30445a}
+body .pnt-bot-guide .pnt-bot-guide-tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;padding:12px 3px;color:#a6bad0;font-size:13px;font-weight:750}
+body .pnt-bot-guide .pnt-bot-guide-tabs button[aria-pressed=true]{border-bottom-color:#65d9ad;color:#aee8ce;background:transparent}
+.pnt-guide-explainer{font-size:12px;line-height:1.45;color:#afc0d2;margin:11px 0}
+body .pnt-bot-guide input.pnt-bot-guide-search{width:100%;min-height:36px;padding:9px 11px;border:1px solid #3c526c;border-radius:7px;background:#0b1727;color:#eef6ff;font:inherit;font-size:13px;margin:0;box-shadow:none}
+.pnt-bot-guide-tools{display:flex;align-items:center;gap:8px;margin:8px 0;color:#aabed4;font-size:11px}
 .pnt-bot-guide-tools span{margin-right:auto}
-.pnt-bot-guide-group{border:1px solid #3b536d;border-radius:11px;overflow:hidden;margin:8px 0;background:#142236}
-body .pnt-bot-guide button.pnt-guide-group-toggle{width:100%;justify-content:space-between;text-align:left;border:0;border-radius:0;padding:13px;background:#1c3149}
-.pnt-guide-group-toggle span:first-child{display:grid;gap:3px}
-.pnt-guide-group-toggle small{font-weight:500;color:#b1c5d8}
-.pnt-bot-guide-grid{padding:9px}
-.pnt-bot-guide-note summary{cursor:pointer;font-weight:750}
-.pnt-guide-side{position:fixed;z-index:100001;right:12px;top:76px;width:min(385px,calc(100vw - 24px));max-height:calc(100dvh - 92px);display:flex;flex-direction:column;margin:0}
-.pnt-guide-side .pnt-bot-guide-header{padding:12px;align-items:center}
+body .pnt-bot-guide .pnt-bot-guide-tools button{border:0;background:transparent;color:#9ed8c3;padding:6px 3px;font-size:11px}
+.pnt-bot-guide-body{padding:0 20px 18px;overflow:auto;min-height:0;overscroll-behavior:contain}
+.pnt-bot-guide-group{border-top:1px solid #30445a;margin:0}
+body .pnt-bot-guide button.pnt-guide-group-toggle{width:100%;justify-content:space-between;text-align:left;border:0;border-radius:0;padding:12px 8px;background:transparent}
+body .pnt-bot-guide button.pnt-guide-group-toggle:hover{background:#1b2d42}
+.pnt-guide-group-toggle>span:first-child{display:grid;gap:2px}
+.pnt-guide-group-toggle strong{font-size:14px;color:#edf6ff;font-weight:750}
+.pnt-guide-group-toggle small{font-weight:500;color:#9fb3ca;font-size:11px}
+.pnt-guide-group-meta{display:flex;align-items:center;gap:12px;color:#9ec8bc}
+.pnt-guide-group-meta>span:last-child{font-size:19px;min-width:14px;text-align:center}
+.pnt-guide-entry-list{padding:0 8px 4px;margin:0}
+.pnt-guide-entry{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:10px;padding:11px 0;border-top:1px solid #27394f}
+.pnt-guide-entry dt{font-size:13px;color:#aee8ce;font-weight:750;overflow-wrap:anywhere}
+.pnt-guide-entry dd{margin:0;font-size:13px;line-height:1.55;color:#d0dce9;overflow-wrap:anywhere}
+.pnt-bot-guide-note{border-top:1px solid #30445a;padding:12px 8px 0;margin:6px 0 0;font-size:12px;color:#a9bdd2}
+.pnt-bot-guide-note summary{cursor:pointer;color:#aecbbf;font-weight:700}
+.pnt-bot-guide-note p{font-size:12px;line-height:1.55;margin:9px 0 0}
+.pnt-guide-empty{font-size:13px;color:#aabed4;padding:12px 8px}
+.pnt-guide-side{position:fixed;z-index:100001;right:12px;top:76px;width:min(365px,calc(100vw - 24px));max-height:calc(100dvh - 92px);display:flex;flex-direction:column;margin:0}
+.pnt-guide-side .pnt-bot-guide-header{padding:12px}
 .pnt-guide-side .pnt-bot-guide-header h2{font-size:18px}
-.pnt-guide-side .pnt-bot-guide-kicker{font-size:9px}
-.pnt-guide-side .pnt-bot-guide-body{padding:10px}
-.pnt-guide-side .pnt-bot-guide-grid{grid-template-columns:1fr}
-.pnt-guide-side .pnt-bot-guide-tabs button{min-width:0;font-size:11px;padding:8px 5px}
-.pnt-guide-side .pnt-bot-guide-filters button,.pnt-guide-side .pnt-bot-guide-tools button{font-size:11px;padding:6px 8px}
+.pnt-guide-side .pnt-guide-toolbar{padding:0 12px}
+.pnt-guide-side .pnt-bot-guide-body{padding:0 12px 12px}
+.pnt-guide-side .pnt-guide-entry{grid-template-columns:1fr;gap:3px;padding:10px 0}
+.pnt-guide-side .pnt-bot-guide-tabs button{font-size:11px}
 .pnt-guide-side.pnt-guide-minimized{width:min(330px,calc(100vw - 24px))}
-@media(max-width:600px){.pnt-guide-side{top:auto;bottom:70px;right:8px;width:calc(100vw - 16px);max-height:60dvh}.pnt-bot-guide-actions button{padding:7px 8px!important}.pnt-bot-guide-header h2{font-size:18px}}
+@media(max-width:600px){dialog.pnt-bot-guide{width:calc(100vw - 16px);max-height:92dvh}.pnt-bot-guide-header{padding:12px}.pnt-bot-guide-header h2{font-size:18px}.pnt-guide-toolbar{padding:0 12px}.pnt-bot-guide-body{padding:0 12px 12px}.pnt-guide-entry{grid-template-columns:1fr;gap:3px}.pnt-guide-side{top:auto;bottom:70px;right:8px;width:calc(100vw - 16px);max-height:65dvh}}
+@media(max-height:500px){.pnt-bot-guide-header p,.pnt-guide-explainer{display:none}.pnt-bot-guide-header{padding:9px 12px}.pnt-guide-side{top:8px;bottom:auto;max-height:calc(100dvh - 16px)}}
