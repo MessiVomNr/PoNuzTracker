@@ -140,3 +140,42 @@ Nächster Schritt: tatsächliche Vorschau im Browser testen (zuerst Bot-only, da
 - Profil: Szenen-Avatare auf 64 % verkleinert und tiefer platziert, Schatten; 7 Szenen neu komponiert (Meer, Strand, Sonnenuntergang, Wald, Graswiese, Weltall, Schrottplatz), alle 18 bleiben verfügbar. 6 animierte Namensstile + statisch, respektieren reduced motion, Nameffekt wird in neue Online-Räume übernommen. Stabiler Kosmetik-Katalog mit 1.066 Einträgen für spätere Freischaltung.
 - Münzen, XP, Level und Shop sind noch nicht aktiv. Spätere serverseitige Fortschrittsverwaltung mit bestätigten Spielabschlüssen, eindeutigen Match-IDs, doppelter Vergabe vorbeugen, Bot-only/Schnellsimulationen standardmäßig ohne Belohnung (Vorschlag), Preise und Levelkurve noch abstimmen. Aktuell alle Kosmetika frei.
 - Branch feature/draft-bot-overhaul; vollständiger Browser-, Echtzeit-/Firebase-Test und letzter Cloudflare-Build noch zu prüfen. Produktionsbranch master unverändert.
+
+## Aktualisierung: getrennte Bietzeitpunkte und Gebotsschritte
+
+Die bisherige gemeinsame Bietverhalten-Auswahl wird durch zwei unabhängige Slots ersetzt. Taktik bleibt unverändert. Jeder Slot besitzt einen eigenen Zufallspool und eine eigene Duplikatoption. Sammelpresets 1×/2×/3× Zufall sowie Keine. Alte kombinierte Stile werden migriert: Schattenspieler → späte Reaktion + Minimalist, Ruhepol → gleichmäßige Reaktion + moderater Schritt. Alte reine Timing- oder Schrittstile behalten ihre jeweilige Eigenschaft, der andere Slot nutzt Standard. Zufall wird auf beide Slots verteilt. Die Schnellsimulation nutzt dieselbe Ausführung. In Blind-Auktionen gibt es keine Gebotsschritte, der taktische Gebotsbetrag bleibt unverändert.
+
+### Bietzeitpunkt
+
+| Auswahl | Beschreibung |
+|---|---|
+| Blitzbieter | Reagiert sofort auf taktisch geeignete Angebote. |
+| Sniper | Bietet kurz vor Ablauf des Timers. |
+| Geduldiger | Wartet einen großen Teil der Gebotszeit ab. |
+| Pingpong | Antwortet besonders schnell auf Gegengebote. |
+| Zögerer | Reagiert mit wechselnder Verzögerung. |
+| Rivale | Reagiert schneller gegen seinen festen Rivalen. |
+| Revanche | Reagiert schneller gegen den letzten Gegner, der ihn öffentlich überboten hat. |
+| Spitzenjäger | Reagiert schneller gegen das führende Team. |
+| Duellierer | Antwortet schnell bei wiederholten Gegengeboten. |
+| Mitläufer | Wartet bei der Eröffnung länger. |
+| Eröffner | Bietet besonders früh bei noch offenen Angeboten. |
+| Schattenspieler | Wartet bevorzugt bis in die späte Phase der Auktion. |
+| Rhythmuswechsler | Wechselt den Reaktionszeitpunkt je Auktion. |
+| Zeit-Chaot | Wählt zufällig eine Reaktionsweise. |
+| Ruhepol | Reagiert mit gleichmäßiger Verzögerung. |
+
+### Gebotsschritte
+
+| Auswahl | Beschreibung |
+|---|---|
+| Minimalist | Erhöht immer um 100 €. |
+| Sprungbieter | Erhöht um 200–500 €, sofern erlaubt. |
+| Deckelbieter | Nutzt einen großen Teil der erlaubten Preisgrenze. |
+| Stufensteigerer | Erhöht seine Schritte bei längerem Bietduell. |
+| Präzisionsbieter | Passt den Schritt an die verbleibende Preisspanne an. |
+| Moderater Bieter | Erhöht um 200 €, sofern die Preisgrenze es erlaubt. |
+| Schrittwechsler | Wechselt zwischen kleinen und größeren Gebotsschritten je Auktion. |
+| Schritt-Chaot | Wählt zufällig eine erlaubte Schrittstrategie. |
+
+Testbefehl: `node scripts/test-draft-bots.cjs --styles`. Direkter Logiklauf: 120.600 Kombinationen, 42 vollständige synthetische Drafts, 182.444 erfolgreiche Prüfbedingungen. Kein abschließender Browser-/Multiplayer-Test.
