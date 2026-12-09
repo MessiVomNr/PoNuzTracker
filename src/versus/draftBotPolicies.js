@@ -110,10 +110,10 @@ function singleGoalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highes
  if(goal!=="count"&&(!p||team.some(x=>!info(x,data))))return {bid:0,score:0,reason:"Pokémon-Daten fehlen"};
  if(goal==="bst"){
   score=p.total/450;
-  if(i===0)score*=Math.pow(p.total/450,1.5);
-  if(i===1||i===4)score*=.8+Math.min(1.2,market/Math.max(100,highestBid+100))*.35;
+  if(i===0)score*=Math.pow(p.total/450,.35);
+  if(i===1||i===4)score*=.94+Math.min(1.2,market/Math.max(100,highestBid+100))*.12;
   if(i===2||i===5)urgency+=clamp((oppTotal-ownTotal)/1800,0,.75)*progress;
-  if(i===3)score*=p.total>=580?1.45:.48+progress*.5;
+  if(i===3)score*=p.total>=580?1.12:.85+progress*.15;
   if(i===6&&highestTeamId)urgency+=.35;
   reason="BST "+p.total;
  }else if(goal==="lowBst"){
@@ -123,12 +123,12 @@ function singleGoalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highes
   score=clamp((540-p.total)/260,0,1.65);
   if(team.length&&p.total>=avg&&missing===0)return {bid:0,score:0,reason:"Verschlechtert Durchschnitt"};
   if(missing>0){score=Math.max(score,clamp(need*(i===3?.95:i===5?.45:.7),0,1.3));urgency+=clamp(need-0.5,0,1);}
-  if(i===0||i===5)score*=p.total<320?1.25:.65;
+  if(i===0||i===5)score*=p.total<320?1.15:.8;
   if(i===6)score*=p.total<300?1.2:1;
   if(i===7&&competitors.some(t=>t.length>=min&&totals(t,data)/t.length<(ownTotal+p.total)/(team.length+1)))urgency+=.15;
   reason="Ø nach Kauf "+Math.round((ownTotal+p.total)/(team.length+1))+" · "+team.length+"/"+max;
  }else if(goal==="count"){
-  score=1; if(i===1||i===3||i===6)score*=clamp(market/Math.max(100,highestBid+100),.45,1.5);
+  score=1; if(i===1||i===3||i===6)score*=clamp(market/Math.max(100,highestBid+100),.85,1.12);
   if(i===5)urgency+=clamp((oppCount-team.length)/4,0,.7);
   if(i===7&&highestTeamId&&(d.teams?.[highestTeamId]||[]).length>=team.length-1)urgency+=.3;
   reason="+1 Pokémon";
@@ -148,7 +148,7 @@ function singleGoalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highes
   score=fresh/1.5;
   if(!fresh)return {bid:0,score:0,reason:"Keine neuen Typen"};
   if(i===1||i===6)score*=types.some(t=>!own[t]&&["ice","dragon","ghost","steel","fairy"].includes(t))?1.25:1;
-  if(i===2)score*=fresh===2?1.3:.65;
+  if(i===2)score*=fresh===2?1.12:.9;
   if(i===3)score*=Object.keys(own).length>=10?1.35:1;
   if(i===5&&highestTeamId){const rival=counts(d.teams?.[highestTeamId]||[],data);if(types.some(t=>!rival[t]))score*=1.25;}
   urgency+=clamp((oppDiverse-Object.keys(own).length)/8,0,.6)*progress;
@@ -158,14 +158,21 @@ function singleGoalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highes
  if(score<=.08)return {bid:0,score,reason};
  const phase=profile[1]*(1-progress)+progress*(i===7&&goal==="bst"||i===4&&goal==="count"?1.5:1.15);
  const unit=Math.min(budget/expected,market*1.35);
- let cap=Math.min(budget-reserve,Math.max(100,unit*score*profile[0]*phase*urgency*skill));
+ // Competitive goals reward marginal progress rather than large jumps. Keep personalities, but moderate their premiums.
+ const priceStyle=goal==="lowBst"?profile[0]:1+(profile[0]-1)*.35;
+ const phaseStyle=goal==="lowBst"?phase:1+(phase-1)*.45;
+ let cap=Math.min(budget-reserve,Math.max(100,unit*score*priceStyle*phaseStyle*urgency*skill));
+ if(goal==="count")cap=Math.min(cap,unit*(1.10+progress*.25)*(1+(profile[0]-1)*.15));
+ if(goal==="sameType"&&score>.1)cap=Math.min(budget,Math.max(cap,unit*(.9+progress*.9)));
+ if(goal==="diverseTypes")cap=Math.min(cap,unit*(fresh===2?1.35:.8)*(1+progress*.35));
  if(goal==="lowBst"&&team.length<lowLimits(s).min&&expected<=1.5)cap=budget-reserve;
  if(goal==="lowBst")cap=Math.min(cap,budget-reserve);
  if(goal!=="lowBst"&&remaining===1)cap=budget;
  cap=Math.floor(cap/100)*100;
  const next=highestBid+100;
  if(cap<next||(!blind&&rng()>clamp(profile[3]+progress*.15+(diff==="easy"?-.2:0),.1,1)))return {bid:0,score,cap,reason};
- const amount=blind?cap:Math.min(cap,highestBid+Math.max(100,Math.floor((cap-highestBid)*profile[2]/100)*100));
+ const stepScale=goal==="lowBst"?.65:.35;
+ const amount=blind?cap:Math.min(cap,highestBid+Math.max(100,Math.floor((cap-highestBid)*profile[2]*stepScale/100)*100));
  return {bid:amount,score,cap,reason};
 }
 
