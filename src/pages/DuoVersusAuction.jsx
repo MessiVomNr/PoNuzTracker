@@ -1402,7 +1402,7 @@ useEffect(() => {
   const goals=draftGoals(settings);
   const activeBotPool=behaviorPool(settings,BOT_BEHAVIORS);
   const [liveGoalData,setLiveGoalData]=useState({});
-  const liveGoalKeys=JSON.stringify(phase==="auction"&&goals.length&&goals[0]!=="count"?[...new Set([...Object.values(draft.teams||{}).flat(),...getRoundOptionsFromDraft(draft)].filter(Boolean).map(bstPokemonKey))].sort():[]);
+  const liveGoalKeys=JSON.stringify(phase==="auction"&&((goals.length&&goals[0]!=="count")||(!goals.length&&(draft.bots||[]).length))?[...new Set([...Object.values(draft.teams||{}).flat(),...getRoundOptionsFromDraft(draft)].filter(Boolean).map(bstPokemonKey))].sort():[]);
   useEffect(()=>{let alive=true;const keys=JSON.parse(liveGoalKeys);if(keys.length)loadDraftGoalData(keys).then(data=>{if(alive)setLiveGoalData(data);});else setLiveGoalData({});return()=>{alive=false;};},[liveGoalKeys]);
   const goalKey=goals.join(",");
   const bstMode=goals.includes("bst"),hasGoals=goals.length>0,showBst=bstMode||goals.includes("lowBst");
@@ -2979,49 +2979,10 @@ if (auctionModeStart === AUCTION_MODES.BLIND_MULTI) {
 
 // ✅ Blind-Modi: Bots geben schon beim Start der Runde ein verdecktes Gebot ab.
 // Das fixt besonders Runde 1, weil wir nicht erst auf einen späteren useEffect warten müssen.
+if(!current){window.alert("Der erlaubte Pokémon-Pool ist leer.");return;}
 const initialBlindBids = {};
 const initialForced=settings.forcedBlindEnabled!==false?forcedBlinds({teamIds:localTeamIds,budgets,teams},settings,currentOptions,getPokemonAuctionKey,Math.floor(Math.random()*localTeamIds.length)):{bids:{},cursor:0};
 const firstForced=Object.values(initialForced.bids)[0];
-if (startsBlind && currentOptions.length && goalOf(settings)==="classic" && settings.forcedBlindEnabled===false) {
-  const nowMs = Date.now();
-  const picksLeftAtStart = Math.max(1, totalPokemon);
-  const isFinalAtStart = auctionModeStart === AUCTION_MODES.BLIND_MULTI
-    ? picksLeftAtStart <= currentOptions.length
-    : picksLeftAtStart <= 1;
-
-  for (let i = 0; i < bots.length; i++) {
-    const bot = bots[i];
-    const budget = Number(budgets?.[bot.teamId] ?? 0);
-    if (budget < 100) continue;
-
-    const chosenOption = auctionModeStart === AUCTION_MODES.BLIND_MULTI
-      ? chooseBotBlindOption(bot, currentOptions)
-      : currentOptions[0];
-
-    if (!chosenOption) continue;
-
-    const amount = makeSmartBotBidAmount({
-      bot,
-      budgetRaw: budget,
-      poke: chosenOption,
-      highestBidRaw: 0,
-      picksLeftRaw: picksLeftAtStart,
-      isFinalRound: isFinalAtStart,
-      isBlind: true,
-      teamCountRaw: localTeamIds.length,
-    });
-
-    if (amount < 100) continue;
-
-    initialBlindBids[bot.teamId] = {
-      teamId: bot.teamId,
-      optionKey: getPokemonAuctionKey(chosenOption),
-      amount: Math.min(amount, botMaxBidFromBudget(budget)),
-      updatedAtMs: nowMs + i,
-    };
-  }
-}
-
     await updateDoc(roomRef, {
       "versus.auction.phase": "auction",
       "versus.auction.settings": {
@@ -3222,6 +3183,8 @@ const secondsPerBid = Math.max(5, clampInt(settings.secondsPerBid, 5, 60));
 
       const d = a.draft || {};
       const s = a.settings || settings;
+      if(a.timer?.paused||(a.timer?.running&&Number(a.timer.remaining)<=0))return;
+      if(d.auctionCountDone!==draft.auctionCountDone||getPokemonAuctionKey(d.current)!==getPokemonAuctionKey(draft.current))return;
 
       const cur = d.current;
       if (!cur) return;
@@ -3271,6 +3234,7 @@ const secondsPerBid = Math.max(5, clampInt(settings.secondsPerBid, 5, 60));
       const s = a.settings || settings;
       const modeHere = getAuctionMode(s);
       if (!isBlindAuctionMode({ auctionMode: modeHere })) return;
+      if(a.timer?.paused||(a.timer?.running&&Number(a.timer.remaining)<=0)||d.auctionCountDone!==draft.auctionCountDone)return;
 
       const optionsHere = getRoundOptionsFromDraft(d);
       if (!optionsHere.length) return;
@@ -3412,7 +3376,7 @@ const onlyBotsMode = humansInTeams.length === 0;
 
     const budgetsHere = d.budgets || {};
     const budget = budgetsHere[botTeamId] ?? 0;
-    if(!eligibleToBid(d,s,botTeamId))return;
+    if(a.timer?.paused||(a.timer?.running&&Number(a.timer.remaining)<=0)||d.auctionCountDone!==draft.auctionCountDone||getPokemonAuctionKey(d.current)!==getPokemonAuctionKey(draft.current)||!eligibleToBid(d,s,botTeamId))return;
 
     const highestBid = d.highestBid ?? 0;
     const highestTeamId = d.highestTeamId ?? null;
@@ -3455,6 +3419,7 @@ async function placeBotBlindBid(botTeamId, amountRaw, optionKeyRaw = null) {
     const s = a.settings || settings;
     const modeHere = getAuctionMode(s);
     if (!isBlindAuctionMode({ auctionMode: modeHere })) return;
+      if(a.timer?.paused||(a.timer?.running&&Number(a.timer.remaining)<=0)||d.auctionCountDone!==draft.auctionCountDone)return;
 
     const optionsHere = getRoundOptionsFromDraft(d);
     if (!optionsHere.length) return;
@@ -3620,21 +3585,21 @@ function chooseBotBlindOption(bot, optionsRaw) {
     0.12;
 
   if (Math.random() < randomChance) {
-    return options[Math.floor(Math.random() * options.length)];
+    const viable=scored.filter(x=>x.score>0);return viable.length?viable[Math.floor(Math.random()*viable.length)].poke:null;
   }
 
   // Sehr harte Bots nehmen fast immer die beste Option, sonst eine der Top-Optionen.
   if (diff === "veryhard") return scored[0].poke;
 
-  const topCount = Math.min(scored.length, diff === "hard" ? 2 : 3);
-  return scored[Math.floor(Math.random() * topCount)].poke;
+  const viable=scored.filter(x=>x.score>0);const topCount = Math.min(viable.length, diff === "hard" ? 2 : 3);
+  return topCount?viable[Math.floor(Math.random() * topCount)].poke:null;
 }
 
 useEffect(() => {
   if (!meIsHost) return;
   if (phase !== "auction") return;
   if (!isBlindMode) return;
-  if (timer?.paused) return;
+  if (timer?.paused || (timer?.running&&Number(timer.remaining)<=0)) return;
 
   const bots = Array.isArray(draft?.bots) ? draft.bots : [];
   const options = getRoundOptionsFromDraft(draft);
@@ -3766,7 +3731,7 @@ useEffect(() => {
   const teamIdsHere = Array.isArray(draft?.teamIds) ? draft.teamIds : [];
 
   // kann irgendwer noch mind. 100 bieten?
-  const anyoneCanBid = teamIdsHere.some((tid) => Number(budgets?.[tid] ?? 0) >= 100);
+  const anyoneCanBid = teamIdsHere.some(tid=>eligibleToBid(draft,settings,tid));
 
   // Key pro Pokémon, damit wir nicht dauernd triggern
   const key = `${draft.current.dexId}|done${draft.auctionCountDone}|can${anyoneCanBid ? 1 : 0}`;
@@ -3812,7 +3777,7 @@ useEffect(() => {
 
   if (teamIdsHere.length === 0) return;
 
-  const anyoneCanOpen = teamIdsHere.some((tid) => Number(budgetsHere?.[tid] ?? 0) >= 100);
+  const anyoneCanOpen = teamIdsHere.some(tid=>eligibleToBid(d,settings,tid));
 
   if (anyoneCanOpen) return;
 
@@ -3843,6 +3808,7 @@ useEffect(() => {
   if (!meIsHost) return;
   if (phase !== "auction") return;
   if (isBlindMode) return;
+  if (timer?.paused || (timer?.running&&Number(timer.remaining)<=0)) return;
   if (!draft?.current) return;
 
   const bots = Array.isArray(draft?.bots) ? draft.bots : [];
@@ -4121,14 +4087,9 @@ if (opening) {
 
   if (candidates.length === 0) return;
 
-  // best bid nehmen (Bots gefährlicher)
-  candidates.sort((a, b) => b.bid - a.bid);
-  const chosen = candidates[0];
-
-  const delay = baseDelay + Math.floor(Math.random() * randDelay);
-  const t = setTimeout(() => {
-    placeBotBid(chosen.teamId, chosen.bid).catch(() => {});
-  }, delay);
+  // Each bot has its own reaction speed; high increments do not get automatic priority.
+  const chosen=candidates.map(c=>{const bot=bots.find(b=>b.teamId===c.teamId);const traits=[bot?.behavior1,bot?.behavior2];const wait=traits.includes("sniper")&&remainingSec>2?Math.max(0,(remainingSec-1.6)*1000):traits.includes("pingpong")||traits.includes("fruehstarter")?100:baseDelay;return {...c,delay:wait+Math.floor(Math.random()*randDelay)};}).sort((a,b)=>a.delay-b.delay)[0];
+  const t=setTimeout(()=>{const live=draftLiveRef.current;if(live?.auctionCountDone!==draft.auctionCountDone||getPokemonAuctionKey(live?.current)!==getPokemonAuctionKey(draft.current)||Number(live?.highestBid||0)!==hb)return;placeBotBid(chosen.teamId,chosen.bid).catch(()=>{});},chosen.delay);
 
   return () => clearTimeout(t);
 }, [
@@ -4149,6 +4110,7 @@ if (opening) {
   settings?.participants,
   liveGoalData,
   remainingSec<=2,
+  timer?.paused,
 ]);
 
   // ===== Host-only timer tick + award =====
@@ -4408,7 +4370,7 @@ if (opening) {
       const d2 = a2.draft || {};
       const liveOptions = getRoundOptionsFromDraft(d2).map((p) => getPokemonAuctionKey(p)).join(",");
       const oldOptions = options.map((p) => getPokemonAuctionKey(p)).join(",");
-      if (liveOptions !== oldOptions || d2.auctionCountDone!==d.auctionCountDone || JSON.stringify(d2.blindBids||{})!==JSON.stringify(d.blindBids||{})) return;
+      if (liveOptions !== oldOptions || d2.auctionCountDone!==d.auctionCountDone || Number(a2.timer?.remaining)>0||a2.timer?.paused||JSON.stringify(d2.blindBids||{})!==JSON.stringify(d.blindBids||{})) return;
 
       const budgets = { ...(d2.budgets || {}) };
       const teams = { ...(d2.teams || {}) };
@@ -4524,50 +4486,6 @@ if (opening) {
       // Falls der useEffect einmal zu spät kommt, sind Bots trotzdem sofort in der Runde.
       const nextBlindBids = {};
       const nextForced=(a.settings||settings).forcedBlindEnabled!==false?forcedBlinds(d,a.settings||settings,nextOptions,getPokemonAuctionKey,d.blindCursor||0):{bids:{},cursor:0};
-      if (nextOptions.length && goalOf(a.settings||settings)==="classic" && (a.settings||settings).forcedBlindEnabled===false) {
-        const botsHere = Array.isArray(d?.bots) ? d.bots : [];
-        const budgetsHere = d?.budgets || {};
-        const nextDone = Number(reveal.nextAuctionCount ?? d.auctionCountDone ?? 0);
-        const totalPokemonHere = Number(reveal.totalPokemon ?? d.totalPokemon ?? a?.settings?.totalPokemon ?? 1);
-        const picksLeft = Math.max(1, totalPokemonHere - nextDone);
-        const isFinalRound = getAuctionMode(a?.settings || settings) === AUCTION_MODES.BLIND_MULTI
-          ? picksLeft <= nextOptions.length
-          : picksLeft <= 1;
-        const nowMs = Date.now();
-
-        for (let i = 0; i < botsHere.length; i++) {
-          const bot = botsHere[i];
-          const budget = Number(budgetsHere?.[bot.teamId] ?? 0);
-          if (budget < 100) continue;
-
-          const chosenOption = getAuctionMode(a?.settings || settings) === AUCTION_MODES.BLIND_MULTI
-            ? chooseBotBlindOption(bot, nextOptions)
-            : nextOptions[0];
-
-          if (!chosenOption) continue;
-
-          const amount = makeSmartBotBidAmount({
-            bot,
-            budgetRaw: budget,
-            poke: chosenOption,
-            highestBidRaw: 0,
-            picksLeftRaw: picksLeft,
-            isFinalRound,
-            isBlind: true,
-            teamCountRaw: Array.isArray(d?.teamIds) ? d.teamIds.length : null,
-          });
-
-          if (amount < 100) continue;
-
-          nextBlindBids[bot.teamId] = {
-            teamId: bot.teamId,
-            optionKey: getPokemonAuctionKey(chosenOption),
-            amount: Math.min(amount, botMaxBidFromBudget(budget)),
-            updatedAtMs: nowMs + i,
-          };
-        }
-      }
-
       tx.update(roomRef, {
         "versus.auction.phase": "auction",
         "versus.auction.draft": {
@@ -4645,7 +4563,7 @@ if (opening) {
           const s2 = a2.settings || s;
 
           // Safety
-          if (!d2.current || Number(d2.current.dexId) !== Number(poke.dexId)) return;
+          if (!d2.current || getPokemonAuctionKey(d2.current)!==getPokemonAuctionKey(poke)||d2.auctionCountDone!==d.auctionCountDone||d2.highestTeamId!==winnerTeam||d2.highestBid!==price||Number(a2.timer?.remaining)>0||a2.timer?.paused||!eligibleToBid(d2,s2,winnerTeam)||Number(d2.budgets?.[winnerTeam])<price) return;
 
           const budgets = { ...(d2.budgets || {}) };
           budgets[winnerTeam] = Math.max(0, (budgets[winnerTeam] ?? 0) - price);
