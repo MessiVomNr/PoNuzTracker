@@ -8,9 +8,9 @@ import {settleBlindRound} from "../versus/draftBlindSettlement";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {readAudioSettings,publishAudioSettings,subscribeAudioSettings} from "../utils/audioSettings";
 import DraftChat from "../components/DraftChat";
-import {GOAL_BOTS,goalOf,lowLimits,teamCap,eligibleToBid,forcedBlinds,voluntaryAllowed,voluntaryBounds,behaviorPool,resolveConfigs,goalBotPlan,preferredBotType,applyBotPreset} from "../versus/draftBotPolicies";
+import {GOAL_BOTS,goalOf,lowLimits,teamCap,eligibleToBid,forcedBlinds,voluntaryAllowed,voluntaryBounds,behaviorPool,resolveConfigs,goalBotPlan,preferredBotType,applyBotPreset,highBstAverage,bstBotMayBuy} from "../versus/draftBotPolicies";
 import {bstPokemonKey,loadDraftBaseStats,rankBstTeams} from "../versus/draftBst";
-import {DRAFT_GOALS,draftGoals,rankDraftGoal,loadDraftGoalData,filterFinalForms} from "../versus/draftGoals";
+import {DRAFT_GOALS,draftGoals,draftGoalLabel,rankDraftGoal,loadDraftGoalData,filterFinalForms} from "../versus/draftGoals";
 import {getTypeLabel} from "../games/typeTrainerData";
 import DraftBattle from "../versus/DraftBattle";
 import { useNavigate, useParams } from "react-router-dom";
@@ -550,7 +550,7 @@ const DEFAULT_HOST_SETTINGS = {
   secondsPerBid: 10,
   botCount: 0,
   botsConfig: [],
-  lowBstMin: 4, lowBstMax: 6, lowBstMinEnabled:true,lowBstMaxEnabled:true, forcedBlindAmount: 100, forcedBlindEnabled: true, allowBotDuplicates: true, hideRandomBots: true, botDebug: false,
+  bstScoring:"total", lowBstMin: 4, lowBstMax: 6, lowBstMinEnabled:true,lowBstMaxEnabled:true, forcedBlindAmount: 100, forcedBlindEnabled: true, allowBotDuplicates: true, hideRandomBots: true, botDebug: false,
 
   // Auktionsart
   auctionMode: AUCTION_MODES.CLASSIC,
@@ -1412,7 +1412,8 @@ useEffect(() => {
   useEffect(()=>{let alive=true;const keys=JSON.parse(liveGoalKeys);if(keys.length)loadDraftGoalData(keys).then(data=>{if(alive)setSpecialGoalData(data);});else setSpecialGoalData(old=>Object.keys(old).length?{}:old);return()=>{alive=false;};},[liveGoalKeys,liveRetry]);
   const goalKey=goals.join(",");
   const bstMode=goals.includes("bst"),hasGoals=goals.length>0,showBst=bstMode||goals.includes("lowBst");
-  const goalSummary=hasGoals?DRAFT_GOALS.filter(([key])=>goals.includes(key)).map(([,label])=>label).join(" · "):"Normaler Team-Draft";
+  const goalSummary=hasGoals?draftGoalLabel(goals[0],settings):"Normaler Team-Draft";
+  const averageBst=goals.includes("lowBst")||highBstAverage(settings);
   const resultKeys=JSON.stringify(phase==="results"&&goals.some(g=>g!=="count")?[...new Set(Object.values(draft.teams||{}).flatMap(team=>(team||[]).map(bstPokemonKey)))].sort():[]);
   const [bstResult,setBstResult]=useState(null),[bstRetry,setBstRetry]=useState(0);
   useEffect(()=>{
@@ -3010,6 +3011,7 @@ const firstForced=Object.values(initialForced.bids)[0];
         auctionMode: auctionModeStart,
         winCondition: bstMode?"bst":"classic",
         winGoals: draftGoals(settings),
+        bstScoring:settings.bstScoring==="average"?"average":"total",
         lowBstMin:Math.max(1,Math.min(30,Number(settings.lowBstMin)||4)),lowBstMax:Math.max(1,Math.min(30,Number(settings.lowBstMax)||6)),lowBstMinEnabled:settings.lowBstMinEnabled!==false,lowBstMaxEnabled:settings.lowBstMaxEnabled!==false,forcedBlindAmount:Number(settings.forcedBlindAmount)||100,forcedBlindEnabled:settings.forcedBlindEnabled!==false,allowBotDuplicates:settings.allowBotDuplicates!==false,allowedBotBehaviors:settings.allowedBotBehaviors||null,hideRandomBots:settings.hideRandomBots!==false,botDebug:!!settings.botDebug,
         finalFormsOnly: !!settings.finalFormsOnly,
         blindMultiCount,
@@ -3080,6 +3082,7 @@ const secondsPerBid = Math.max(5, clampInt(settings.secondsPerBid, 5, 60));
   auctionMode: getAuctionMode(settings),
   winCondition: bstMode?"bst":"classic",
         winGoals: draftGoals(settings),
+        bstScoring:settings.bstScoring==="average"?"average":"total",
         lowBstMin:Math.max(1,Math.min(30,Number(settings.lowBstMin)||4)),lowBstMax:Math.max(1,Math.min(30,Number(settings.lowBstMax)||6)),lowBstMinEnabled:settings.lowBstMinEnabled!==false,lowBstMaxEnabled:settings.lowBstMaxEnabled!==false,forcedBlindAmount:Number(settings.forcedBlindAmount)||100,forcedBlindEnabled:settings.forcedBlindEnabled!==false,allowBotDuplicates:settings.allowBotDuplicates!==false,allowedBotBehaviors:settings.allowedBotBehaviors||null,hideRandomBots:settings.hideRandomBots!==false,botDebug:!!settings.botDebug,
         finalFormsOnly: !!settings.finalFormsOnly,
   blindMultiCount: clampInt(settings?.blindMultiCount ?? 3, 2, 6),
@@ -3379,6 +3382,7 @@ const onlyBotsMode = humansInTeams.length === 0;
     const budget = budgetsHere[botTeamId] ?? 0;
     if(a.timer?.paused||(a.timer?.running&&Number(a.timer.remaining)<=0)||d.auctionCountDone!==draft.auctionCountDone||getPokemonAuctionKey(d.current)!==getPokemonAuctionKey(draft.current)||!eligibleToBid(d,s,botTeamId))return;
 
+    if(!bstBotMayBuy(d,s,botTeamId,d.current,liveGoalData))return;
     const highestBid = d.highestBid ?? 0;
     const highestTeamId = d.highestTeamId ?? null;
 
@@ -3432,6 +3436,7 @@ async function placeBotBlindBid(botTeamId, amountRaw, optionKeyRaw = null) {
         : getPokemonAuctionKey(optionsHere[0]);
 
     if (!validKeys.includes(optionKey)) return;
+    if(!bstBotMayBuy(d,s,botTeamId,optionsHere.find(p=>getPokemonAuctionKey(p)===optionKey),liveGoalData))return;
 
     const budgetsHere = d.budgets || {};
     const budget = budgetsHere[botTeamId] ?? 0;
@@ -3684,7 +3689,7 @@ useEffect(() => {
 ]);
 
 async function forceBotStartFromSpectator() {
-  if (!meIsHost) return;
+  if (!meIsHost||goalOf(settings)!=="classic") return;
   if (phase !== "auction") return;
 
   const hb = Number(draft?.highestBid ?? 0);
@@ -5205,7 +5210,8 @@ function teamTitle(tid) {
               )}
 
               <Row label="Spielziel"><select style={selectDark} value={goalOf(settings)} onChange={e=>updateSettings({winGoals:e.target.value==="classic"?[]:[e.target.value],winCondition:e.target.value==="bst"?"bst":"classic"})}><option value="classic">Klassisch – ohne Wertung</option>{DRAFT_GOALS.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></Row>
-              <div style={lobbyHint}>{GOAL_DESCRIPTIONS[goalOf(settings)]}</div>
+              {goalOf(settings)==="bst"&&<Row label="BST-Wertung"><select style={selectDark} value={settings.bstScoring==="average"?"average":"total"} onChange={e=>updateSettings({bstScoring:e.target.value})}><option value="total">Höchste Gesamt-BST (Summe)</option><option value="average">Höchste Durchschnitts-BST (Ø)</option></select></Row>}
+              <div style={lobbyHint}>{highBstAverage(settings)?"Der höchste BST-Durchschnitt gewinnt. Leere Teams zählen nicht.":GOAL_DESCRIPTIONS[goalOf(settings)]}</div>
                {goalOf(settings)==="lowBst"&&<>
  <Row label="Mindestanzahl"><div style={{display:"flex",alignItems:"center",gap:8}}><label><input type="checkbox" style={checkboxStyle} checked={lowLimits(settings).minEnabled} onChange={e=>updateSettings({lowBstMinEnabled:e.target.checked,lowBstMax:Math.max(Number(settings.lowBstMax)||6,e.target.checked?(Number(settings.lowBstMin)||4):1)})}/> Aktiv</label>{lowLimits(settings).minEnabled&&<input style={{...input,width:86}} type="number" min={1} max={30} value={lowLimits(settings).min} onChange={e=>{const n=Math.max(1,Math.min(30,Math.trunc(Number(e.target.value)||1)));updateSettings({lowBstMin:n,lowBstMax:Math.max(n,Number(settings.lowBstMax)||6)});}}/>}</div></Row>
  <Row label="Höchstanzahl"><div style={{display:"flex",alignItems:"center",gap:8}}><label><input type="checkbox" style={checkboxStyle} checked={lowLimits(settings).maxEnabled} onChange={e=>updateSettings({lowBstMaxEnabled:e.target.checked,lowBstMax:Math.max(lowLimits(settings).min,Number(settings.lowBstMax)||6)})}/> Aktiv</label>{lowLimits(settings).maxEnabled&&<input style={{...input,width:86}} type="number" min={lowLimits(settings).min} max={30} value={lowLimits(settings).max} onChange={e=>updateSettings({lowBstMax:Math.max(lowLimits(settings).min,Math.min(30,Math.trunc(Number(e.target.value)||1)))})}/>}</div></Row>
@@ -5965,7 +5971,7 @@ function teamTitle(tid) {
                       <div style={{ fontWeight: 900 }}>
   {ownerId&&!ownerIsBot&&<PlayerAvatar avatar={playersById.get(String(ownerId))?.avatar} name={teamTitle(tid)} size={26}/>} {ownerId&&!ownerIsBot?<PlayerName avatar={playersById.get(String(ownerId))?.avatar} name={teamTitle(tid)}/>:teamTitle(tid)} {mine ? "(du)" : ""}
   {currentForced.some(b=>b.teamId===tid)&&<span style={{marginLeft:7,color:"#f5d477",fontSize:12,fontWeight:900}}>BLIND · {currentForced.filter(b=>b.teamId===tid).reduce((a,b)=>a+b.amount,0)}€</span>}
-  {goalOf(settings)==="lowBst"&&<div style={{fontSize:12,color:"#a6c7ff"}}>{(draft.teams?.[tid]||[]).length}{lowLimits(settings).maxEnabled?"/"+lowLimits(settings).max:""} Pokémon{lowLimits(settings).minEnabled?" · min. "+lowLimits(settings).min:""}{(draft.teams?.[tid]||[]).length>0&&(draft.teams[tid]||[]).every(p=>liveGoalData[bstPokemonKey(p)]?.total)? " · Ø "+((draft.teams[tid]||[]).reduce((a,p)=>a+liveGoalData[bstPokemonKey(p)].total,0)/draft.teams[tid].length).toFixed(1):""}</div>}
+  {averageBst&&<div style={{fontSize:12,color:"#a6c7ff"}}>{(draft.teams?.[tid]||[]).length}{goals[0]==="lowBst"&&lowLimits(settings).maxEnabled?"/"+lowLimits(settings).max:""} Pokémon{goals[0]==="lowBst"&&lowLimits(settings).minEnabled?" · min. "+lowLimits(settings).min:""}{(draft.teams?.[tid]||[]).length>0&&(draft.teams[tid]||[]).every(p=>liveGoalData[bstPokemonKey(p)]?.total)? " · Ø "+((draft.teams[tid]||[]).reduce((a,p)=>a+liveGoalData[bstPokemonKey(p)].total,0)/draft.teams[tid].length).toFixed(1):""}</div>}
   {(()=>{const b=draft.bots?.find(b=>b.teamId===tid);if(!b)return null;const cfg=(settings.botsConfig||[]).find(c=>c.id===b.id);const visible=(slot)=>settings.hideRandomBots===false||cfg?.[slot]&&cfg[slot]!=="zufall";const traits=["behavior1","behavior2"].filter(slot=>visible(slot)&&b[slot]&&b[slot]!=="none").map(slot=>botLabel(b[slot]));return <div style={{fontSize:11,opacity:.8}}>{DIFFICULTY_LABELS[b.difficulty]||b.difficulty}{traits.length?" · "+traits.join(" + "):" · Persönlichkeit verdeckt"}</div>;})()}
   {String(teamOwners?.[tid] || "").startsWith("bot:") ? (
     <span style={{ marginLeft: 8, fontSize: 11, opacity: 0.8 }}>(BOT)</span>
@@ -6777,10 +6783,10 @@ function teamTitle(tid) {
 
           {hasGoals?<div style={{display:"grid",gap:12,margin:"12px 0"}}>
             {goals.map(goal=>{const ranking=rankDraftGoal(goal,draft.teamIds||[],draft.teams,resultData||{},settings);return <div key={goal} style={{display:"grid",gap:8,padding:16,borderRadius:14,background:"#17263b",border:"1px solid #405575"}}>
-              <strong>{DRAFT_GOALS.find(([key])=>key===goal)?.[1]}</strong>
+              <strong>{draftGoalLabel(goal,settings)}</strong>
               {goal!=="count"&&!resultData?<span>Pokémon-Daten werden geladen …</span>:!ranking.complete?<div>Daten fehlen. <button style={btnGhostSmall} onClick={()=>setBstRetry(v=>v+1)}>Erneut laden</button></div>:<>
                 <div style={{fontWeight:950,fontSize:20,color:"#f5d477"}}>{ranking.winners.length?ranking.winners.map(teamTitle).join(" & ")+" gewinnt"+(ranking.winners.length>1?" gemeinsam":"")+"!":"Keine gewerteten Teams"}</div>
-                {ranking.rows.map(row=><div key={row.tid} style={{display:"flex",justifyContent:"space-between",gap:10,padding:8,borderRadius:8,background:ranking.winners.includes(row.tid)?"#574722":"#101b2b"}}><span>{teamTitle(row.tid)}{row.bestType.length?" · "+row.bestType.map(getTypeLabel).join(", "):""}</span><b>{row.eligible?row.value.toLocaleString("de-DE",{maximumFractionDigits:2}):"Nicht gewertet"}{row.eligible&&(goal==="bst"||goal==="lowBst")?(goal==="lowBst"?" Ø BST":" BST"):""}</b></div>)}
+                {ranking.rows.map(row=><div key={row.tid} style={{display:"flex",justifyContent:"space-between",gap:10,padding:8,borderRadius:8,background:ranking.winners.includes(row.tid)?"#574722":"#101b2b"}}><span>{teamTitle(row.tid)}{row.bestType.length?" · "+row.bestType.map(getTypeLabel).join(", "):""}</span><b>{row.eligible?row.value.toLocaleString("de-DE",{maximumFractionDigits:2}):"Nicht gewertet"}{row.eligible&&(goal==="bst"||goal==="lowBst")?(averageBst?" Ø BST":" BST"):""}</b></div>)}
               </>}
             </div>;})}
           </div>:<div style={{ opacity: 0.85, marginBottom: 10 }}>Jetzt kann jeder sein Team in der ROM nachbauen.</div>}
@@ -6847,10 +6853,10 @@ if (!showDraftedAsIs) {
                   }}
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
-                    <div style={{ fontWeight: 900 }}>{bstMode&&resultTotals&&bstRanking.complete?bstRow.rank+". ":""}{teamTitle(tid)}{bstWinner?" · Sieger":""}</div>
+                    <div style={{ fontWeight: 900 }}>{finalRanking?.complete&&finalRanking.rows.find(r=>r.tid===tid)?.eligible?finalRanking.rows.findIndex(r=>r.tid===tid)+1+". ":""}{teamTitle(tid)}{bstWinner?" · Sieger":""}</div>
                     <div style={{ fontWeight: 900, opacity: 0.9 }}>{money}€ übrig</div>
                   </div>
-{showBst&&<div style={{fontSize:20,fontWeight:950,marginTop:8,color:bstWinner?"#f5d477":"#a6c7ff"}}>{goalOf(settings)==="lowBst"?"Ø BST":"Gesamt-BST"}: {resultTotals&&bstRow?.total!=null&&team.length?(goalOf(settings)==="lowBst"?bstRow.total/team.length:bstRow.total).toLocaleString("de-DE",{maximumFractionDigits:2}):"–"}{goalOf(settings)==="lowBst"&&<div style={{fontSize:12}}>{team.length}{lowLimits(settings).maxEnabled?"/"+lowLimits(settings).max:""} Pokémon · {team.length<lowLimits(settings).min?"Nicht gewertet":lowLimits(settings).minEnabled?"Mindestanzahl erreicht":"Gewertet"}</div>}</div>}
+{showBst&&<div style={{fontSize:20,fontWeight:950,marginTop:8,color:bstWinner?"#f5d477":"#a6c7ff"}}>{averageBst?"Ø BST":"Gesamt-BST"}: {resultTotals&&bstRow?.total!=null&&team.length?(averageBst?bstRow.total/team.length:bstRow.total).toLocaleString("de-DE",{maximumFractionDigits:2}):"–"}{goalOf(settings)==="lowBst"&&<div style={{fontSize:12}}>{team.length}{lowLimits(settings).maxEnabled?"/"+lowLimits(settings).max:""} Pokémon · {team.length<lowLimits(settings).min?"Nicht gewertet":lowLimits(settings).minEnabled?"Mindestanzahl erreicht":"Gewertet"}</div>}</div>}
 {botInfo && (
   <div style={{ opacity: 0.85, fontSize: 12, marginTop: 2 }}>
     Bot: <b>{botInfo.diff}</b> — Verhalten: <b>{botInfo.b1Text}</b>
