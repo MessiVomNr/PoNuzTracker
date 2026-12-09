@@ -3257,6 +3257,7 @@ const secondsPerBid = Math.max(5, clampInt(settings.secondsPerBid, 5, 60));
       tx.update(roomRef, {
         "versus.auction.draft.highestBid": amt,
         "versus.auction.draft.bidStep": Number(d.bidStep||0)+1,
+        "versus.auction.draft.lastOutbidBy": d.highestTeamId?{...(d.lastOutbidBy||{}),[d.highestTeamId]:myTeamId}:d.lastOutbidBy||{},
         "versus.auction.draft.highestTeamId": myTeamId,
         "versus.auction.draft.hasStarted": true,
         "versus.auction.timer.paused": false,
@@ -3432,6 +3433,7 @@ const onlyBotsMode = humansInTeams.length === 0;
     tx.update(roomRef, {
       "versus.auction.draft.highestBid": amt,
         "versus.auction.draft.bidStep": Number(d.bidStep||0)+1,
+        "versus.auction.draft.lastOutbidBy": d.highestTeamId?{...(d.lastOutbidBy||{}),[d.highestTeamId]:botTeamId}:d.lastOutbidBy||{},
       "versus.auction.draft.highestTeamId": botTeamId,
       "versus.auction.draft.hasStarted": true,
       "versus.auction.timer.paused": false,
@@ -3856,7 +3858,7 @@ useEffect(() => {
 ]);
 useEffect(() => {
   if (!meIsHost) return;
-  if (phase !== "auction") return;
+  if (phase !== "auction"){lastBotReactKeyRef.current="";return;}
   if (isBlindMode) return;
   if (timer?.paused){lastBotReactKeyRef.current="";return;}
   if (timer?.running&&Number(timer.remaining)<=0) return;
@@ -3875,7 +3877,7 @@ useEffect(() => {
 
   // key verhindert Spam bei gleichen states
   const sniperWindow=settings.botModelVersion===2?"scheduled":remainingSec<=2?"late":"early";
-  const key = `${getPokemonAuctionKey(draft.current)}|hb${hb}|ht${ht}|left${picksLeft}|hs${draft.hasStarted ? 1 : 0}|data${JSON.stringify(specialGoalData)}|${sniperWindow}|paused${!!timer?.paused}`;
+  const key = `${roomId}|${draft.auctionCountDone}|${getPokemonAuctionKey(draft.current)}|hb${hb}|ht${ht}|left${picksLeft}|hs${draft.hasStarted ? 1 : 0}|data${JSON.stringify(specialGoalData)}|${sniperWindow}|paused${!!timer?.paused}`;
   if (lastBotReactKeyRef.current === key) return;
   lastBotReactKeyRef.current = key;
 
@@ -3980,7 +3982,7 @@ const evoMaxTotal = (() => {
     if (st?.total && st.total > maxT) maxT = st.total;
   }
   if (curStats?.total && curStats.total > maxT) maxT = curStats.total;
-  return maxT || Number(curStats?.total ?? 0) || 0;
+  return Math.max(maxT,Number(curStats?.total??0),...draftFamilyIds(currentDex).map(id=>standardPokemonData[String(id)]?.total||0),liveGoalData[bstPokemonKey(draft.current)]?.total||0);
 })();
 
 // Kandidaten sammeln (normales Bot-Verhalten)
@@ -4038,7 +4040,7 @@ const avgPrice = totalBudgetRemaining / remainingMons;
   const bid = Number(suggestedBid || 0);
 
   if (bid && bid > hb) {
-    candidates.push({ teamId: b.teamId, bid, cap:bid,budget: myBudget });
+    candidates.push({ teamId: b.teamId, bid:b.bidBehavior!==undefined?Math.min(bid,hb+200):bid, cap:bid,budget: myBudget });
   }
 }
 
@@ -4138,9 +4140,9 @@ if (opening) {
   if (candidates.length === 0) return;
 
   // Each bot has its own reaction speed; high increments do not get automatic priority.
-  const chosen=candidates.map(c=>{const bot=bots.find(b=>b.teamId===c.teamId);const result=executeBidStyle({bot,plan:c,highestBid:hb,highestTeamId:ht,seconds:remainingSec||settings.secondsPerBid,round:draft.auctionCountDone,step:draft.bidStep||0,lastWinner:draft.lastWinnerTeamId,leader:liveRanking?.winners?.[0]||[...(draft.teamIds||[])].sort((a,b)=>(draft.teams?.[b]?.length||0)-(draft.teams?.[a]?.length||0))[0]});return result?{...c,...result}:null;}).filter(Boolean).sort((a,b)=>a.delay-b.delay)[0];
+  const chosen=candidates.map(c=>{const bot=bots.find(b=>b.teamId===c.teamId);const result=executeBidStyle({bot,plan:c,highestBid:hb,highestTeamId:ht,seconds:remainingSec||settings.secondsPerBid,round:draft.auctionCountDone,step:draft.bidStep||0,lastWinner:draft.lastOutbidBy?.[c.teamId],leader:liveRanking?.winners?.[0]||[...(draft.teamIds||[])].sort((a,b)=>(draft.teams?.[b]?.length||0)-(draft.teams?.[a]?.length||0))[0]});return result?{...c,...result}:null;}).filter(Boolean).sort((a,b)=>a.delay-b.delay)[0];
   if(!chosen)return;
-  const t=setTimeout(()=>{const live=draftLiveRef.current;if(live?.auctionCountDone!==draft.auctionCountDone||getPokemonAuctionKey(live?.current)!==getPokemonAuctionKey(draft.current)||Number(live?.highestBid||0)!==hb)return;placeBotBid(chosen.teamId,chosen.bid).catch(()=>{});},chosen.delay);
+  const t=setTimeout(()=>{const live=draftLiveRef.current;if(live?.auctionCountDone!==draft.auctionCountDone||getPokemonAuctionKey(live?.current)!==getPokemonAuctionKey(draft.current)||Number(live?.highestBid||0)!==hb||live?.highestTeamId!==ht)return;placeBotBid(chosen.teamId,chosen.bid).catch(()=>{});},chosen.delay);
 
   return () => clearTimeout(t);
 }, [
