@@ -415,7 +415,7 @@ export default function GlobalEscapeMenu() {
   // ✅ Global hotkeys (auch wenn Menü zu ist)
   useEffect(() => {
     function onGlobalHotkeys(e) {
-      if (e.repeat) return;
+      if (e.repeat || document.querySelector(".pnt-bot-guide[open]") || document.activeElement?.closest?.(".pnt-bot-guide")) return;
 
       const hk = loadHotkeys();
       const g = hk?.general || {};
@@ -604,6 +604,7 @@ export default function GlobalEscapeMenu() {
   useEffect(() => {
     function onKeyDown(e) {
       if (e.key !== "Escape") return;
+      if(document.querySelector(".pnt-bot-guide[open],.pnt-guide-side")){e.preventDefault();e.stopImmediatePropagation();window.dispatchEvent(new Event("pnt-guide-close"));return;}
 
       if (isTypingTarget(document.activeElement)) return;
 
