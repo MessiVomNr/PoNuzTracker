@@ -12,7 +12,7 @@ import {simulateDraft} from "../versus/draftQuickSimulation";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {readAudioSettings,publishAudioSettings,subscribeAudioSettings} from "../utils/audioSettings";
 import DraftChat from "../components/DraftChat";
-import {GOAL_BOTS,goalOf,lowLimits,teamCap,eligibleToBid,forcedBlinds,voluntaryAllowed,voluntaryBounds,behaviorPool,resolveConfigs,goalBotPlan,preferredBotType,highBstAverage,bstBotMayBuy,lowBstBotBudgetCap} from "../versus/draftBotPolicies";
+import {GOAL_BOTS,goalOf,lowLimits,teamCap,eligibleToBid,forcedBlinds,voluntaryAllowed,voluntaryBounds,behaviorPool,resolveConfigs,goalBotPlan,preferredBotType,highBstAverage,bstBotMayBuy,lowBstBotOfferCap} from "../versus/draftBotPolicies";
 import {bstPokemonKey,loadDraftBaseStats,rankBstTeams} from "../versus/draftBst";
 import {DRAFT_GOALS,draftGoals,draftGoalLabel,rankDraftGoal,loadDraftGoalData,filterFinalForms} from "../versus/draftGoals";
 import {getTypeLabel} from "../games/typeTrainerData";
@@ -3453,7 +3453,7 @@ const onlyBotsMode = humansInTeams.length === 0;
     if(a.timer?.paused||(a.timer?.running&&Number(a.timer.remaining)<=0)||d.auctionCountDone!==draft.auctionCountDone||getPokemonAuctionKey(d.current)!==getPokemonAuctionKey(draft.current)||!eligibleToBid(d,s,botTeamId))return;
 
     if(!bstBotMayBuy(d,s,botTeamId,d.current,liveGoalData))return;
-    if(goalOf(s)==="lowBst"&&amt>lowBstBotBudgetCap(d,s,botTeamId,getPokemonAuctionKey(d.current)))return;
+    if(goalOf(s)==="lowBst"&&amt>lowBstBotOfferCap(d,s,botTeamId,d.current,liveGoalData))return;
     const highestBid = d.highestBid ?? 0;
     const highestTeamId = d.highestTeamId ?? null;
 
@@ -3510,7 +3510,7 @@ async function placeBotBlindBid(botTeamId, amountRaw, optionKeyRaw = null) {
 
     if (!validKeys.includes(optionKey)) return;
     if(!bstBotMayBuy(d,s,botTeamId,optionsHere.find(p=>getPokemonAuctionKey(p)===optionKey),liveGoalData))return;
-    if(goalOf(s)==="lowBst"&&amt>lowBstBotBudgetCap(d,s,botTeamId,optionKey))return;
+    if(goalOf(s)==="lowBst"&&amt>lowBstBotOfferCap(d,s,botTeamId,optionsHere.find(p=>getPokemonAuctionKey(p)===optionKey),liveGoalData))return;
 
     const budgetsHere = d.budgets || {};
     const budget = budgetsHere[botTeamId] ?? 0;
