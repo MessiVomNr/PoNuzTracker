@@ -1,5 +1,5 @@
 import {PlayerAvatar,PlayerName} from "../components/GlobalPlayerProfile";
-import {defaultPlayerName,getPlayerProfile,roomAvatar} from "../utils/playerProfile";
+import {defaultPlayerName,roomAvatar} from "../utils/playerProfile";
 import {friendlyError} from "../utils/friendlyError";
 import React,{useEffect,useLayoutEffect,useRef,useState} from "react";
 import {useNavigate} from "react-router-dom";
