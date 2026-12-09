@@ -967,14 +967,19 @@ function findNextAllowedFromPool(pool, startIndex, bannedSet) {
   return { nextDex: null, nextIndex: idx };
 }
 
+const evolutionFamilies={};
+for(const [id,p] of Object.entries(standardPokemonData)){if(p.chain)(evolutionFamilies[p.chain]??=[]).push(Number(id));}
+function draftFamilyIds(dexId){const id=Number(dexId);return evolutionFamilies[standardPokemonData[id]?.chain]||[id];}
+
 async function findNextAllowedManyFromPool(pool, startIndex, bannedSet, countRaw) {
   const count = clampInt(countRaw, 2, 6);
   const options = [];
   let idx = startIndex;
   let lastIndex = startIndex;
+  const excluded=new Set(bannedSet);
 
   while (idx < (pool?.length || 0) && options.length < count) {
-    const found = findNextAllowedFromPool(pool, idx, bannedSet);
+    const found = findNextAllowedFromPool(pool, idx, excluded);
     if (!found?.nextDex) {
       lastIndex = found?.nextIndex ?? idx;
       break;
@@ -983,6 +988,7 @@ async function findNextAllowedManyFromPool(pool, startIndex, bannedSet, countRaw
     const cur = await poolItemToCurrent(found.nextDex);
     if (cur) {
       options.push(cur);
+      for(const id of draftFamilyIds(cur.dexId))excluded.add(id);
       lastIndex = found.nextIndex;
     }
 
@@ -4168,9 +4174,7 @@ if (opening) {
     const {winners,compensations,skippedCompensations,results:revealResults}=settled;
     const bannedSet=new Set((d.bannedDexIds||[]).map(Number).filter(Boolean));
     for(const w of [...winners,...compensations]){
-      const line=await getEvolutionLineByDexId(w.poke.dexId);
-      const ids=(line||[]).map(x=>Number(x.dexId)).filter(Boolean);
-      for(const id of ids.length?ids:[Number(w.poke.dexId)])bannedSet.add(id);
+      for(const id of draftFamilyIds(w.poke.dexId))bannedSet.add(id);
     }
     const pool=d.pool||[];
     const nextSearchStartIdx=Number(d.poolIndex??0)+1;
@@ -4394,9 +4398,7 @@ if (opening) {
         const poke = d.current;
 
         // Evolution-Line holen => Sperr-Liste
-        const evoLineHere = winnerTeam?await getEvolutionLineByDexId(poke.dexId):[];
-        const evoDexIds = (evoLineHere || []).map((x) => Number(x.dexId)).filter(Boolean);
-        if (winnerTeam&&evoDexIds.length === 0) evoDexIds.push(Number(poke.dexId));
+        const evoDexIds=winnerTeam?draftFamilyIds(poke.dexId):[];
 
         await runTransaction(db, async (tx) => {
           const snap2 = await tx.get(roomRef);
