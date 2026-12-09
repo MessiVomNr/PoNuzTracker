@@ -1,3 +1,4 @@
+import {assertDraftStartSnapshot} from "../versus/draftStartGuard";
 import {BID_STYLES,bidStyleLabel,bidStyleDescription,bidStylePool,migrateBidStyle,resolveBidStyles,applyUnifiedBotPreset,executeBidStyle} from "../versus/draftBidStyles";
 import {PlayerAvatar,PlayerName} from "../components/GlobalPlayerProfile";
 import {friendlyError} from "../utils/friendlyError";
@@ -1108,6 +1109,10 @@ export default function DuoVersusAuction() {
   const [typeModalOpen, setTypeModalOpen] = useState(false);
   const [quickProgress,setQuickProgress]=useState(null);
   const startLock=useRef(false);
+  const pendingSettings=useRef(0);
+  const [savingSettings,setSavingSettings]=useState(false);
+  const [startError,setStartError]=useState("");
+  const [startingDraft,setStartingDraft]=useState(false);
   const [bulkBot,setBulkBot]=useState({difficulty:"veryhard",behavior1:"zufall",bidBehavior:"zufall"});
 // Shared master audio preferences (0..1 in storage, percent in UI).
 const [soundSettings,setSoundSettings]=useState(readAudioSettings);
@@ -1155,7 +1160,7 @@ function stopAllGlobalAudio() {
   // live room
   useEffect(() => {
     if (!roomId) return;
-    setErr("");
+    setErr("");setStartError("");
     let active=true,unsub;
     ensureAnonAuth().then(()=>{if(active)unsub=subscribeRoom(roomId,r=>setRoom(r),e=>setErr(friendlyError(e)));}).catch(e=>{if(active)setErr(friendlyError(e));});
     return()=>{active=false;unsub?.();};
@@ -2666,12 +2671,17 @@ const initial = {
 
   // ===== Host updates settings (sync) =====
   async function updateSettings(partial) {
-    if (!meIsHost) return;
-
+    if (!meIsHost||phase!=="lobby"||startLock.current) return;
+    pendingSettings.current++;setSavingSettings(true);setStartError("");
+    try {
+    const saved=await runTransaction(db,async tx=>{
+    const snap=await tx.get(roomRef),live=snap.data(),a=live?.versus?.auction;
+    if(!a||live.hostPlayerId!==myPlayerId||a.phase!=="lobby")throw Error("Die Lobby hat sich verändert. Bitte erneut versuchen.");
+    const settings=a.settings||{},teamOwners=a.teamOwners||{},teamNames=a.teamNames||{};
     const nextSettings = { ...settings, ...partial };
     if(goalOf(nextSettings)!==goalOf(settings)){nextSettings.allowedBotBehaviors=null;nextSettings.botsConfig=(nextSettings.botsConfig||[]).map(b=>({...b,behavior1:"zufall"}));}
       // ✅ merken wie bei Namen (nur lokal, pro Gerät)
-  saveHostSettingsToLS(nextSettings);
+
   // ✅ wenn botCount verändert wurde: botsConfig passend machen
 const cnt = clampInt(nextSettings.botCount ?? 0, 0, 9);
 let cfg = Array.isArray(nextSettings.botsConfig) ? [...nextSettings.botsConfig] : [];
@@ -2706,7 +2716,7 @@ const normalizedSettings = {
 };
 
 
-  saveHostSettingsToLS(normalizedSettings);
+
 
   // ✅ TeamOwners auf totalTeams erweitern
   const owners = ensureTeamOwners(totalTeams, teamOwners);
@@ -2734,13 +2744,18 @@ const normalizedSettings = {
     seed: `settings|${finalPlayers}|${finalBots}`,
   });
 
-  await updateDoc(roomRef, {
+  tx.update(roomRef, {
     "versus.auction.settings": normalizedSettings,
     "versus.auction.teamOwners": owners,
     "versus.auction.teamNames": nextTeamNames,
     "versus.auction.updatedAt": serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
+  return normalizedSettings;
+  });
+  saveHostSettingsToLS(saved);
+  }catch(e){setStartError(friendlyError(e,"Die Einstellungen konnten nicht gespeichert werden."));}
+  finally{pendingSettings.current--;setSavingSettings(pendingSettings.current>0);}
   }
 
   // ===== Team join/leave (sync, transaction) =====
@@ -2863,8 +2878,10 @@ const normalizedSettings = {
   // ===== Start Draft (host) =====
   async function startDraft(quick=false) {
     if (!meIsHost||startLock.current||phase!=="lobby") return;
-    if(quick===true&&Number(settings.participants||0)!==0){setErr("Für die Schnellsimulation bitte 0 Spieler einstellen.");return;}
-    startLock.current=true;setErr("");if(quick===true)setQuickProgress("Pokémon-Pool wird vorbereitet …");
+    if(!auction||pendingSettings.current>0){setStartError("Die Einstellungen werden noch gespeichert. Bitte versuche es danach erneut.");return;}
+    if(quick===true&&Number(settings.participants||0)!==0){setStartError("Für die Schnellsimulation bitte 0 Spieler einstellen.");return;}
+    startLock.current=true;setStartingDraft(true);setStartError("");setSettingsModal(null);if(quick===true)setQuickProgress("Pokémon-Pool wird vorbereitet …");
+    const expected={settings:auction.settings||{},teamOwners:auction.teamOwners||{},teamNames:auction.teamNames||{}};
     try {
 
     const gen = clampInt(settings.generation, 1, 9);
@@ -3082,13 +3099,12 @@ const firstForced=Object.values(initialForced.bids)[0];
     await runTransaction(db,async tx=>{
       const snap=await tx.get(roomRef);
       const live=snap.data();
-      if(!snap.exists()||live.hostPlayerId!==myPlayerId||(live.versus?.auction?.phase||"lobby")!=="lobby")throw Error("Die Lobby hat sich verändert. Bitte erneut starten.");
-      if(JSON.stringify(live.versus?.auction?.settings||{})!==JSON.stringify(auction?.settings||{}))throw Error("Die Einstellungen wurden während der Vorbereitung geändert. Bitte erneut starten.");
+      assertDraftStartSnapshot(live,expected,myPlayerId);
       tx.update(roomRef,startUpdate);
     });
     setBidInput(100);
-    }catch(e){setErr(friendlyError(e,"Der Draft konnte nicht gestartet werden."));}
-    finally{startLock.current=false;setQuickProgress(null);}
+    }catch(e){setStartError(friendlyError(e,"Der Draft konnte nicht gestartet werden."));}
+    finally{startLock.current=false;setStartingDraft(false);setQuickProgress(null);}
   }
 
   async function restartDraftToSetup() {
@@ -5704,6 +5720,8 @@ function teamTitle(tid) {
 
       {phase === "lobby" && (
         <section style={lobbyPagePanel}>
+          {startError&&<div role="alert" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,marginBottom:14,padding:12,border:"1px solid #b65b67",borderRadius:10,background:"#482431",color:"#ffd9de"}}><span>{startError}</span><button type="button" style={btnGhostSmall} onClick={()=>setStartError("")}>Schließen</button></div>}
+          {savingSettings&&<p role="status" style={lobbyHint}>Einstellungen werden gespeichert …</p>}
           <div
             style={{
               display: "flex",
@@ -5747,7 +5765,7 @@ function teamTitle(tid) {
                 <button
                   type="button"
                   onClick={()=>startDraft(false)}
-                  disabled={!!quickProgress}
+                  disabled={startingDraft||savingSettings||!auction}
                   style={{
                     ...btnPrimary,
                     padding: draftIsCompact ? "10px 12px" : "12px 18px",
@@ -5755,10 +5773,10 @@ function teamTitle(tid) {
                     whiteSpace: "nowrap",
                   }}
                 >
-                  Draft starten
+                  {startingDraft&&!quickProgress?"Draft wird vorbereitet …":"Draft starten"}
                 </button>
               )}
-              {meIsHost&&Number(settings.participants||0)===0&&<button type="button" style={btnSecondary} disabled={!!quickProgress} onClick={()=>startDraft(true)}>{quickProgress||"Schnellsimulation"}</button>}
+              {meIsHost&&Number(settings.participants||0)===0&&<button type="button" style={btnSecondary} disabled={startingDraft||savingSettings||!auction} onClick={()=>startDraft(true)}>{quickProgress||"Schnellsimulation"}</button>}
             </div>
           </div>
 
