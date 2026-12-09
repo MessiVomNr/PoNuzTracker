@@ -415,11 +415,17 @@ export default function GlobalEscapeMenu() {
   // ✅ Global hotkeys (auch wenn Menü zu ist)
   useEffect(() => {
     function onGlobalHotkeys(e) {
-      if (e.repeat || document.querySelector(".pnt-bot-guide[open]") || document.activeElement?.closest?.(".pnt-bot-guide")) return;
+      if (e.repeat || e.defaultPrevented) return;
 
       const hk = loadHotkeys();
       const g = hk?.general || {};
       const s = hk?.soullink || {};
+      if (!isTypingTarget(e) && !isTypingTarget(document.activeElement) && g.openBotGuide && comboMatches(e,g.openBotGuide)) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        window.dispatchEvent(new Event(document.querySelector(".pnt-bot-guide[open],.pnt-guide-side")?"pnt-guide-close":"pnt-guide-toggle"));
+        return;
+      }
+      if (document.querySelector(".pnt-bot-guide[open]") || document.activeElement?.closest?.(".pnt-bot-guide")) return;
 
       // ✅ Typenrechner-Dock: überall, aber NICHT wenn man tippt
       if (g.openTypeCalculator && comboMatches(e, g.openTypeCalculator)) {
