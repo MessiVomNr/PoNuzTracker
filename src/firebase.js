@@ -1,6 +1,7 @@
 import { initializeApp, getApps } from "firebase/app";
 import { getAuth, signInAnonymously } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
+import {FIREBASE_SETUP_MESSAGE,friendlyError} from "./utils/friendlyError";
 
 const firebaseConfig = {
   apiKey: process.env.REACT_APP_FIREBASE_API_KEY,
@@ -61,13 +62,7 @@ function hintForApiKeyError(err) {
  */
 export function assertFirebaseReady() {
   if (!hasConfig || !app || !db || !auth) {
-    throw new Error(
-      "Firebase ist nicht bereit.\n" +
-        "Prüfe:\n" +
-        "- .env im Projekt-Root (neben package.json)\n" +
-        "- Variablen REACT_APP_FIREBASE_* korrekt gesetzt\n" +
-        "- Dev-Server nach .env Änderungen neu gestartet (Strg+C -> npm start)\n"
-    );
+    throw new Error(FIREBASE_SETUP_MESSAGE);
   }
 }
 
@@ -85,6 +80,7 @@ export async function ensureAnonAuth() {
     return cred.user;
   } catch (err) {
     const extra = hintForApiKeyError(err);
-    throw new Error((err?.message || String(err)) + (extra ? "\n\n" + extra : ""));
+    console.warn("[Firebase] Anmeldung",err,extra);
+    throw new Error(friendlyError(err,"Die Online-Anmeldung ist fehlgeschlagen."));
   }
 }
