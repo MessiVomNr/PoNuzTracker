@@ -1,3 +1,4 @@
+import DraftBotGuide from "../versus/DraftBotGuide";
 import {assertDraftStartSnapshot} from "../versus/draftStartGuard";
 import {BID_STYLES,bidStyleLabel,bidStyleDescription,bidStylePool,migrateBidStyle,resolveBidStyles,applyUnifiedBotPreset,executeBidStyle} from "../versus/draftBidStyles";
 import {PlayerAvatar,PlayerName} from "../components/GlobalPlayerProfile";
@@ -5622,6 +5623,7 @@ function teamTitle(tid) {
           >
             Zurück zur Lobby
           </button>
+          <DraftBotGuide buttonStyle={btnGhostSmall} initialGoal={goalOf(settings)}/>
 
           {(phase === "auction" || phase === "blindReveal" || phase === "results") && (
             <div
