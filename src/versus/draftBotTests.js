@@ -68,6 +68,29 @@ export function runDraftBotTests(P,E,G,iterations=100){
  reserveState.forcedBids={"dex:11":{teamId:"a",optionKey:"dex:11",amount:1000}};
  assert(P.lowBstBotBudgetCap(reserveState,reserveSettings,"a","dex:10")===3700,"Reserve other forced obligations separately");
  assert(voluntaryAllowed(reserveState,reserveSettings,"a","dex:10",9000),"Human voluntary bounds unchanged");
+ // Quality ceiling: high BST cannot become an expensive early filler.
+ const qualityState=fixture();qualityState.totalPokemon=48;qualityState.auctionCountDone=0;
+ const qualityData=Object.fromEntries([195,250,300,350,400,450,500,540,680].map((total,i)=>[1000+i,{total,types:["normal"]}]));
+ const offers=Object.keys(qualityData).map(dexId=>({dexId:Number(dexId)}));
+ const ceilings=offers.map(p=>P.lowBstBotOfferCap(qualityState,reserveSettings,"a",p,qualityData));
+ assert(ceilings.every((cap,i)=>i===0||cap<=ceilings[i-1]),"Quality ceiling decreases with BST");
+ assert(ceilings[0]===4100&&ceilings[7]<=900,"Raupy vs Relaxo early ceiling");
+ for(const behavior1 of GOAL_BOTS.lowBst)for(const difficulty of E.BOT_DIFFICULTIES)for(const blind of [false,true])for(const round of [0,20,47]){
+  qualityState.auctionCountDone=round;
+  for(const poke of offers){
+   const plan=goalBotPlan({bot:{teamId:"a",behavior1,difficulty},draft:qualityState,settings:reserveSettings,poke,data:qualityData,blind,rng:()=>0});
+   assert(!plan.bid||plan.bid<=plan.cap&&plan.cap<=P.lowBstBotOfferCap(qualityState,reserveSettings,"a",poke,qualityData),"All personalities respect quality ceiling");
+  }
+ }
+ qualityState.teams.a=[offers[0],offers[1],offers[2]];
+ assert(P.lowBstBotOfferCap(qualityState,reserveSettings,"a",offers[7],qualityData)===0,"No worsening after qualification");
+ assert(P.lowBstBotOfferCap(qualityState,reserveSettings,"a",offers[1],qualityData)===0,"No neutral or worsening purchase");
+ assert(P.lowBstBotOfferCap(qualityState,reserveSettings,"a",offers[0],qualityData)>0,"Improving purchase allowed");
+ qualityState.teams.a=[offers[0],offers[1]];
+ assert(P.lowBstBotOfferCap(qualityState,reserveSettings,"a",offers[7],qualityData)===10000,"Last missing slot last round exception");
+ qualityState.teams.a=[];qualityState.auctionCountDone=0;
+ assert(P.lowBstBotOfferCap(qualityState,{winGoals:["bst"]},"a",offers[7],qualityData)===10000,"Other goals unaffected by quality ceiling");
+
 
 
  const uncapped={winGoals:["lowBst"],lowBstMinEnabled:false,lowBstMaxEnabled:false};
