@@ -234,7 +234,9 @@ export default function SoullinkStart() {
   const nav = useNavigate();
 
   const [roomId, setRoomId] = useState("");
-  const [name, setName] = useState(() => defaultPlayerName());
+  const [name, setName] = useState(()=>defaultPlayerName());
+ useEffect(()=>{const refresh=()=>{setName(defaultPlayerName());};window.addEventListener("pnt-profile-changed",refresh);return()=>window.removeEventListener("pnt-profile-changed",refresh);},[]);
+
   const [err, setErr] = useState("");
 
   useEffect(() => {
