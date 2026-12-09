@@ -1,3 +1,4 @@
+import DraftBotGuide from "../versus/DraftBotGuide";
 // src/pages/Controls.jsx
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -271,6 +272,7 @@ export default function Controls() {
           <button style={tab === "draft" ? tabBtnActive : tabBtn} onClick={() => setTab("draft")}>
             Draft
           </button>
+          <DraftBotGuide buttonStyle={tabBtn}/>
           <button style={tab === "games" ? tabBtnActive : tabBtn} onClick={() => setTab("games")}>
             Games
           </button>
