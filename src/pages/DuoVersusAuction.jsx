@@ -1,4 +1,4 @@
-import {PlayerAvatar} from "../components/GlobalPlayerProfile";
+import {PlayerAvatar,PlayerName} from "../components/GlobalPlayerProfile";
 import {friendlyError} from "../utils/friendlyError";
 import {ensureAnonAuth} from "../firebase";
 import {botLabel,botDescription,DIFFICULTY_LABELS,GOAL_DESCRIPTIONS} from "../versus/draftBotDescriptions";
@@ -5963,7 +5963,7 @@ function teamTitle(tid) {
                   >
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center" }}>
                       <div style={{ fontWeight: 900 }}>
-  {ownerId&&!ownerIsBot&&<PlayerAvatar avatar={playersById.get(String(ownerId))?.avatar} name={teamTitle(tid)} size={26}/>} {teamTitle(tid)} {mine ? "(du)" : ""}
+  {ownerId&&!ownerIsBot&&<PlayerAvatar avatar={playersById.get(String(ownerId))?.avatar} name={teamTitle(tid)} size={26}/>} {ownerId&&!ownerIsBot?<PlayerName avatar={playersById.get(String(ownerId))?.avatar} name={teamTitle(tid)}/>:teamTitle(tid)} {mine ? "(du)" : ""}
   {currentForced.some(b=>b.teamId===tid)&&<span style={{marginLeft:7,color:"#f5d477",fontSize:12,fontWeight:900}}>BLIND · {currentForced.filter(b=>b.teamId===tid).reduce((a,b)=>a+b.amount,0)}€</span>}
   {goalOf(settings)==="lowBst"&&<div style={{fontSize:12,color:"#a6c7ff"}}>{(draft.teams?.[tid]||[]).length}{lowLimits(settings).maxEnabled?"/"+lowLimits(settings).max:""} Pokémon{lowLimits(settings).minEnabled?" · min. "+lowLimits(settings).min:""}{(draft.teams?.[tid]||[]).length>0&&(draft.teams[tid]||[]).every(p=>liveGoalData[bstPokemonKey(p)]?.total)? " · Ø "+((draft.teams[tid]||[]).reduce((a,p)=>a+liveGoalData[bstPokemonKey(p)].total,0)/draft.teams[tid].length).toFixed(1):""}</div>}
   {(()=>{const b=draft.bots?.find(b=>b.teamId===tid);if(!b)return null;const cfg=(settings.botsConfig||[]).find(c=>c.id===b.id);const visible=(slot)=>settings.hideRandomBots===false||cfg?.[slot]&&cfg[slot]!=="zufall";const traits=["behavior1","behavior2"].filter(slot=>visible(slot)&&b[slot]&&b[slot]!=="none").map(slot=>botLabel(b[slot]));return <div style={{fontSize:11,opacity:.8}}>{DIFFICULTY_LABELS[b.difficulty]||b.difficulty}{traits.length?" · "+traits.join(" + "):" · Persönlichkeit verdeckt"}</div>;})()}
