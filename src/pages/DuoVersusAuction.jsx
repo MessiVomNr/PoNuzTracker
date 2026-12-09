@@ -19,7 +19,7 @@ import DraftBattle from "../versus/DraftBattle";
 import { useNavigate, useParams } from "react-router-dom";
 import { subscribeRoom, transferHost, heartbeat, getStoredPlayerId  } from "../versus/versusService"; // System A: versusRooms
 import { db } from "../firebase";
-import { doc, runTransaction, updateDoc, serverTimestamp, getDoc } from "firebase/firestore";
+import { doc, runTransaction, updateDoc, serverTimestamp, getDoc, getDocFromServer } from "firebase/firestore";
 import { comboMatches, isTypingTarget, loadHotkeys } from "../utils/hotkeys";
 import TypeModal from "../versus/TypeModal";
 import { makeShuffledPool, dexIdToImageUrl, getDexCapForGen } from "../utils/pokemonPool";
@@ -2879,10 +2879,16 @@ const normalizedSettings = {
   async function startDraft(quick=false) {
     if (!meIsHost||startLock.current||phase!=="lobby") return;
     if(!auction||pendingSettings.current>0){setStartError("Die Einstellungen werden noch gespeichert. Bitte versuche es danach erneut.");return;}
-    if(quick===true&&Number(settings.participants||0)!==0){setStartError("Für die Schnellsimulation bitte 0 Spieler einstellen.");return;}
     startLock.current=true;setStartingDraft(true);setStartError("");setSettingsModal(null);if(quick===true)setQuickProgress("Pokémon-Pool wird vorbereitet …");
-    const expected={settings:auction.settings||{},teamOwners:auction.teamOwners||{},teamNames:auction.teamNames||{}};
     try {
+    // Use the acknowledged server state rather than a potentially stale React subscription snapshot.
+    const fresh=await getDocFromServer(roomRef);
+    const live=fresh.data(),source=live?.versus?.auction;
+    if(!source||live.hostPlayerId!==myPlayerId||source.phase!=="lobby")throw Error("Die Lobby hat sich verändert. Bitte erneut starten.");
+    const expected={settings:source.settings||{},teamOwners:source.teamOwners||{},teamNames:source.teamNames||{}};
+    const {settings,teamOwners,teamNames}=expected;
+    const bstMode=goalOf(settings)==="bst";
+    if(quick===true&&Number(settings.participants||0)!==0)throw Error("Für die Schnellsimulation bitte 0 Spieler einstellen.");
 
     const gen = clampInt(settings.generation, 1, 9);
    const participants = clampInt(settings.participants ?? 0, 0, 20);
