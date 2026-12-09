@@ -5,7 +5,7 @@ import {settleBlindRound} from "../versus/draftBlindSettlement";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {readAudioSettings,publishAudioSettings,subscribeAudioSettings} from "../utils/audioSettings";
 import DraftChat from "../components/DraftChat";
-import {GOAL_BOTS,goalOf,lowLimits,teamCap,eligibleToBid,forcedBlinds,voluntaryAllowed,behaviorPool,resolveConfigs,goalBotPlan,preferredBotType} from "../versus/draftBotPolicies";
+import {GOAL_BOTS,goalOf,lowLimits,teamCap,eligibleToBid,forcedBlinds,voluntaryAllowed,voluntaryBounds,behaviorPool,resolveConfigs,goalBotPlan,preferredBotType} from "../versus/draftBotPolicies";
 import {bstPokemonKey,loadDraftBaseStats,rankBstTeams} from "../versus/draftBst";
 import {DRAFT_GOALS,draftGoals,rankDraftGoal,loadDraftGoalData,filterFinalForms} from "../versus/draftGoals";
 import {getTypeLabel} from "../games/typeTrainerData";
@@ -1621,6 +1621,9 @@ const teamIds = useMemo(() => {
 
   const myBlindBid = myTeamId ? draft?.blindBids?.[myTeamId] || null : null;
   const currentForced=Object.values(draft.forcedBids||{});
+  const selectedBidKey=getPokemonAuctionKey(displayPokemon);
+  const bidBounds=isBlindMode?voluntaryBounds(draft,settings,myTeamId,selectedBidKey):{min:Math.max(100,Number(draft.highestBid||0)+100),max:eligibleToBid(draft,settings,myTeamId)&&draft.highestTeamId!==myTeamId?Math.floor(Number(draft.budgets?.[myTeamId]||0)/100)*100:0};
+  const canSubmitBid=!!myTeamId&&!timer?.paused&&!(timer?.running&&Number(timer.remaining)<=0)&&bidBounds.max>=bidBounds.min;
   const nextBlindTeam=(draft.teamIds||[]).map((_,i)=>draft.teamIds[((draft.blindCursor||0)+i)%draft.teamIds.length]).find(tid=>eligibleToBid(draft,settings,tid));
   const [teamNameInput, setTeamNameInput] = useState("");
   const [settingsModal, setSettingsModal] = useState(null); // "basic" | "auction" | "pool"
@@ -3276,21 +3279,8 @@ const secondsPerBid = Math.max(5, clampInt(settings.secondsPerBid, 5, 60));
     });
   }
 function clampBidToRules(v) {
-  const budget = Number(myBudget() || 0);
-
-  // bids: >=100, multiple of 100, not above budget
-  let x = Number(v || 0);
-
-  if (!Number.isFinite(x)) x = 100;
-
-  // auf 100er runden
-  x = Math.round(x / 100) * 100;
-
-  if (x < 100) x = 100;
-  if (budget > 0) x = Math.min(x, Math.floor(budget / 100) * 100);
-
-  // falls budget < 100 -> 100 bleibt stehen, aber placeBid wird eh blocken
-  return x;
+  const x=Number(v);
+  return Math.min(bidBounds.max,Math.max(bidBounds.min,Math.round((Number.isFinite(x)?x:bidBounds.min)/100)*100));
 }
 
 function bumpBid(delta) {
@@ -3298,12 +3288,11 @@ function bumpBid(delta) {
 }
 
 function doAllIn() {
-  const budget = Number(myBudget() || 0);
-  const max = Math.floor(budget / 100) * 100;
-  setBidInput(clampBidToRules(max));
+  if(canSubmitBid)setBidInput(bidBounds.max);
 }
 
 function submitBid() {
+  if(!canSubmitBid)return;
   const safeBid = clampBidToRules(bidInput);
   if (isBlindMode) {
     placeBlindBid(safeBid, blindOptionKey);
@@ -3340,7 +3329,7 @@ if (d.togglePause && comboMatches(e, d.togglePause)) {e.preventDefault(); toggle
 
   window.addEventListener("keydown", onDraftHotkeys);
   return () => window.removeEventListener("keydown", onDraftHotkeys);
-}, [phase, bidInput, myTeamId, auction?.draft?.highestBid]);
+}, [phase, bidInput, myTeamId, auction?.draft?.highestBid, selectedBidKey, bidBounds.min, bidBounds.max, canSubmitBid, draft.auctionCountDone]);
 
 async function placeBotBid(botTeamId, amountRaw) {
   if (!meIsHost) return;
@@ -3625,10 +3614,16 @@ useEffect(() => {
 
   missingBots.forEach((bot, index) => {
     const budget = Number(draft?.budgets?.[bot.teamId] ?? 0);
-    const chosenOption = isBlindMultiMode ? chooseBotBlindOption(bot, options) : options[0];
-    if (!chosenOption) return;
-
-    let amount = makeSimpleBlindBotBidAmount(bot, budget, chosenOption);
+    let chosenOption,amount;
+    if(goalOf(settings)!=="classic"){
+      const plans=options.map(p=>({poke:p,...goalBotPlan({bot,draft,settings,poke:p,data:liveGoalData,blind:true})})).filter(p=>p.bid>0&&voluntaryAllowed(draft,settings,bot.teamId,getPokemonAuctionKey(p.poke),p.bid)).sort((a,b)=>b.score-a.score||b.bid-a.bid);
+      if(!plans.length)return;
+      chosenOption=plans[0].poke;amount=plans[0].bid;
+    }else{
+      chosenOption=isBlindMultiMode?chooseBotBlindOption(bot,options):options[0];
+      if(!chosenOption)return;
+      amount=makeSimpleBlindBotBidAmount(bot,budget,chosenOption);
+    }
     const optionKey=getPokemonAuctionKey(chosenOption);
     const reserved=Object.values(draft.forcedBids||{}).filter(b=>b.teamId===bot.teamId&&b.optionKey!==optionKey).reduce((a,b)=>a+b.amount,0);
     amount=Math.min(amount,botMaxBidFromBudget(budget-reserved));
@@ -3644,7 +3639,7 @@ useEffect(() => {
       const live = draftLiveRef.current || {};
       const liveBids = live?.blindBids || {};
       const liveBudget = Number(live?.budgets?.[bot.teamId] ?? budget);
-      if (liveBudget < 100) return;
+      if (liveBudget < 100 || live.auctionCountDone!==draft.auctionCountDone || live.poolIndex!==draft.poolIndex) return;
       if (liveBids?.[bot.teamId]) return;
 
       placeBotBlindBid(bot.teamId, Math.min(amount, botMaxBidFromBudget(liveBudget)), getPokemonAuctionKey(chosenOption)).catch(() => {});
@@ -6329,11 +6324,13 @@ function teamTitle(tid) {
 
             <div style={{ borderTop: "1px solid rgba(255,255,255,0.12)", paddingTop: 10, marginTop: 10 }}>
               <div style={{ fontWeight: 900, marginBottom: 8 }}>Bieten</div>
+              {myTeamId&&<div style={{fontSize:12,marginBottom:8,opacity:.85}}>{canSubmitBid?`Erlaubtes Gebot: ${bidBounds.min.toLocaleString("de-DE")}–${bidBounds.max.toLocaleString("de-DE")} €`:timer?.paused?"Auktion pausiert":draft.highestTeamId===myTeamId&&!isBlindMode?"Du führst die Auktion.":"Aktuell kein freiwilliges Gebot möglich (Budget, Teamlimit oder Pflichtblind)."}</div>}
+              {isBlindMode&&myTeamId&&currentForced.some(b=>b.teamId===myTeamId)&&<div style={{fontSize:12,color:"#f5d477",marginBottom:8}}>Deine Pflichtgebote: {currentForced.filter(b=>b.teamId===myTeamId).map(b=>`${currentOptions.find(p=>getPokemonAuctionKey(p)===b.optionKey)?.name||"Pokémon"}: ${b.amount}€`).join(" · ")}</div>}
 
               {isBlindMultiMode && (
                 <div style={{ display: "grid", gap: 8, marginBottom: 12 }}>
                   <div style={{ fontSize: 12, opacity: 0.82 }}>
-                    Wähle genau ein Pokémon aus und gib dein verdecktes Gebot ab. Pokémon ohne Gebot verschwinden nach der Runde.
+                    Wähle ein Pokémon für dein freiwilliges Gebot. Pflichtgebote bleiben bestehen; nicht ersteigerte Pokémon verschwinden nach der Runde.
                   </div>
 
                   <div style={blindMultiOptionsGridStyle}>
@@ -6427,16 +6424,17 @@ function teamTitle(tid) {
                 <input
                   type="number"
                   step={100}
-                  min={100}
+                  min={bidBounds.min}
+                  max={bidBounds.max}
                   value={bidInput}
                   onChange={(e) => setBidInput(Number(e.target.value))}
                   style={input}
-                  disabled={!myTeamId}
+                  disabled={!canSubmitBid}
                 />
                 <button
                   onClick={() => submitBid()}
                   style={{ ...btnPrimary, opacity: myTeamId ? 1 : 0.5 }}
-                  disabled={!myTeamId||!eligibleToBid(draft,settings,myTeamId)}
+                  disabled={!canSubmitBid}
                   title={
                     myTeamId
                       ? (isBlindMode ? "Verdecktes Gebot abgeben oder ändern" : "Muss höher sein als das aktuelle Höchstgebot")
@@ -6449,7 +6447,7 @@ function teamTitle(tid) {
 
               {/* ✅ Quick-Buttons */}
               <div style={quickBidGridStyle}>
-                <button style={btnGhost} onClick={() => setBidInput(100)} disabled={!myTeamId}>
+                <button style={btnGhost} onClick={() => setBidInput(bidBounds.min)} disabled={!canSubmitBid}>
                   100
                 </button>
 
@@ -6461,26 +6459,26 @@ function teamTitle(tid) {
                       setBidInput(next);
                       placeBid(next);
                     }}
-                    disabled={!myTeamId || !draft.current}
+                    disabled={!canSubmitBid || !draft.current}
                     title="Bietet automatisch 100 über dem aktuellen Höchstgebot"
                   >
                     Aktuelles Gebot +100
                   </button>
                 )}
 
-                <button style={btnGhost} onClick={() => setBidInput((v) => Math.max(100, (v || 0) - 100))} disabled={!myTeamId}>
+                <button style={btnGhost} onClick={() => bumpBid(-100)} disabled={!canSubmitBid}>
                   -100
                 </button>
 
-                <button style={btnGhost} onClick={() => setBidInput((v) => Math.max(0, v || 0) + 100)} disabled={!myTeamId}>
+                <button style={btnGhost} onClick={() => bumpBid(100)} disabled={!canSubmitBid}>
                   +100
                 </button>
 
-                <button style={btnGhost} onClick={() => setBidInput((v) => Math.max(0, v || 0) + 500)} disabled={!myTeamId}>
+                <button style={btnGhost} onClick={() => bumpBid(500)} disabled={!canSubmitBid}>
                   +500
                 </button>
 
-                <button style={btnGhost} onClick={() => setBidInput(myBudget() - (myBudget() % 100))} disabled={!myTeamId}>
+                <button style={btnGhost} onClick={doAllIn} disabled={!canSubmitBid}>
                   All-in
                 </button>
               </div>
@@ -6537,7 +6535,7 @@ function teamTitle(tid) {
 
               <div style={{ fontSize: 22, fontWeight: 900 }}>{avgPrice.toLocaleString("de-DE")}€</div>
 
-              <div style={{ fontSize: 11, opacity: 0.6 }}>{draft?.auctionCountDone || 0} verkauft</div>
+              <div style={{ fontSize: 11, opacity: 0.6 }}>{Object.values(draft.teams||{}).reduce((sum,team)=>sum+(team||[]).length,0)} verkauft</div>
             </div>
           </section>
         </div>
