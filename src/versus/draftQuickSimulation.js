@@ -38,7 +38,7 @@ export async function simulateDraft({initial,settings,data:initialData,nextOptio
   }else{
    const p=options[0],opening=forced.bids[keyOf(p)];let highestBid=opening?.amount||0,highestTeamId=opening?.teamId||null;
    const maxSteps=Math.floor(Math.max(0,...Object.values(d.budgets))/100)+1;
-   const leader=goalOf(settings)==="classic"?[...d.teamIds].sort((a,b)=>d.teams[b].length-d.teams[a].length)[0]:rankDraftGoal(goalOf(settings),d.teamIds,d.teams,data,settings).winners[0];
+   const leader=goalOf(settings)==="classic"?[...d.teamIds].sort((a,b)=>d.teams[b].length-d.teams[a].length)[0]:rankDraftGoal(goalOf(settings),d.teamIds,d.teams,data,settings).winners[0]||[...d.teamIds].sort((a,b)=>d.teams[b].length-d.teams[a].length)[0];
    for(let k=0;k<maxSteps;k++){
     const candidates=d.bots.map(bot=>{const x=plan(bot,p,highestBid,highestTeamId);const execution=executeBidStyle({bot,plan:x,highestBid,highestTeamId,seconds:settings.secondsPerBid||5,round,step:k,lastWinner:d.lastOutbidBy?.[bot.teamId],leader,rng});return execution?{teamId:bot.teamId,...execution,tie:rng()}:null;}).filter(x=>x&&x.bid>=highestBid+100&&x.bid%100===0&&x.bid<=d.budgets[x.teamId]);
     if(!candidates.length){if(!highestTeamId&&settings.botModelVersion!==2&&goalOf(settings)==="classic"){const available=d.bots.filter(bot=>eligibleToBid(d,settings,bot.teamId));if(available.length){highestTeamId=available[Math.floor(rng()*available.length)].teamId;highestBid=100;}}break;}
