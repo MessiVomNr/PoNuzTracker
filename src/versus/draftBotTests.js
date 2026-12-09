@@ -22,6 +22,8 @@ export function runDraftBotTests(P,E,G,iterations=100){
  for(const [goal,pool] of Object.entries(GOAL_BOTS)){
   const cfg=resolveConfigs(pool.map(()=>({behavior1:"zufall",behavior2:"zufall",difficulty:"veryhard"})),{winGoals:[goal],allowBotDuplicates:false},[],rng);
   assert(new Set(cfg.map(x=>x.behavior1)).size===8,"Unique primary "+goal);
+  const built=E.buildBots({botConfigs:cfg,startTeamIndex:0});
+  assert(built.every((b,i)=>b.behavior1===cfg[i].behavior1),"Runtime bot names must preserve strategy identity "+goal);
   assert(cfg.every(x=>x.behavior2==="none"),"No duplicate secondaries "+goal);
   const out=resolveConfigs([{behavior1:pool[0],behavior2:"none",difficulty:"veryhard"}],{winGoals:[goal]},[],rng);
   assert(out[0].behavior1===pool[0],"Manual "+goal);
