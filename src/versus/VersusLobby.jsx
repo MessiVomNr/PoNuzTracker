@@ -1,3 +1,5 @@
+import {friendlyError} from "../utils/friendlyError";
+import {PlayerAvatar} from "../components/GlobalPlayerProfile";
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
@@ -60,7 +62,7 @@ export default function VersusLobby() {
       } catch (e) {
         if (!alive) return;
 
-        setErr(e?.message || String(e));
+        setErr(friendlyError(e));
         setLoading(false);
       }
     })();
@@ -112,7 +114,7 @@ export default function VersusLobby() {
 
       await setReady(roomKey, myPlayerId, !me?.ready);
     } catch (e) {
-      setErr(e?.message || String(e));
+      setErr(friendlyError(e));
     }
   }
 
@@ -128,7 +130,7 @@ export default function VersusLobby() {
 
       await transferHost(roomKey, myPlayerId, targetPlayerId);
     } catch (e) {
-      setErr(e?.message || String(e));
+      setErr(friendlyError(e));
     }
   }
 
@@ -144,7 +146,7 @@ export default function VersusLobby() {
       await setRoomStatus(roomKey, myPlayerId, "auction");
       nav(`/versus/${roomKey}/auction`, { replace: true });
     } catch (e) {
-      setErr(e?.message || String(e));
+      setErr(friendlyError(e));
     }
   }
 
@@ -317,8 +319,8 @@ export default function VersusLobby() {
                         .join(" ")}
                     >
                       <div className="versus-lobby-player-info">
-                        <strong>
-                          {p.displayName}
+                        <strong style={{display:"flex",alignItems:"center",gap:8}}>
+                          <PlayerAvatar avatar={p.avatar} name={p.displayName}/>{p.displayName}
                           {isMe ? " (du)" : ""}
                         </strong>
 
