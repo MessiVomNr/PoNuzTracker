@@ -1,3 +1,5 @@
+import {defaultPlayerName,getPlayerProfile} from "../utils/playerProfile";
+import {friendlyError} from "../utils/friendlyError";
 import React,{useEffect,useLayoutEffect,useRef,useState} from "react";
 import {useNavigate} from "react-router-dom";
 import {doc,onSnapshot,runTransaction} from "firebase/firestore";
@@ -44,7 +46,7 @@ function Grid({s,side,own,placing,onCell,vertical,enabled,onMove,selectedShip,on
  </button>;})}</div>;
 }
 export default function ExtraPartyGames({kind}){
- const nav=useNavigate(),[mode,setMode]=useState("online"),[gens,setGens]=useState(GENS),[n,setN]=useState(kind==="imposter"?4:2),[names,setNames]=useState(Array(8).fill("")),[cfg,setCfg]=useState(()=>({...defaults,jokers:{...defaults.jokers}}));
+ const nav=useNavigate(),[mode,setMode]=useState("online"),[gens,setGens]=useState(GENS),[n,setN]=useState(kind==="imposter"?4:2),[names,setNames]=useState(()=>[defaultPlayerName(),...Array(7).fill("")]),[cfg,setCfg]=useState(()=>({...defaults,jokers:{...defaults.jokers}}));
  const [room,setRoom]=useState(""),[uid,setUid]=useState(""),[record,setRecord]=useState(null),[code,setCode]=useState(""),[joinMode,setJoinMode]=useState(false),[copied,setCopied]=useState(false);
  const [local,setLocal]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[ready,setReady]=useState(false),[selected,setSelected]=useState(-1),[lie,setLie]=useState(false),[claim,setClaim]=useState(""),[actor,setActor]=useState(0),[vertical,setVertical]=useState(0),[joker,setJoker]=useState("randomDelete"),[target,setTarget]=useState(0),[targetIndex,setTargetIndex]=useState(0);
  const [message,setMessage]=useState(""),[showRole,setShowRole]=useState(false);
@@ -61,10 +63,10 @@ export default function ExtraPartyGames({kind}){
  const localSteal=s?.phase==="steal"?Array.from({length:currentCount},(_,i)=>i).find(i=>i!==s.rejectedBy&&!s.passes.includes(i)):null;
  const view=online?my:bot?0:kind==="imposter"&&["talk","vote"].includes(phase)?phase==="vote"?turn:actor:phase==="steal"?localSteal:turn;
  const canTurn=!!s&&view===turn&&(!bot||turn===0);
- useEffect(()=>{if(!room||!db)return;return onSnapshot(doc(db,"partyGameRooms",room),snap=>{if(snap.exists())setRecord(snap.data());else setError("Raum nicht gefunden.");},e=>setError(e.message));},[room]);
+ useEffect(()=>{if(!room||!db)return;return onSnapshot(doc(db,"partyGameRooms",room),snap=>{if(snap.exists())setRecord(snap.data());else setError("Raum nicht gefunden.");},e=>setError(friendlyError(e)));},[room]);
  useLayoutEffect(()=>{setReady(false);setSelected(-1);setLie(false);setClaim("");setShowRole(false);setSelectedShip(-1);},[turn,phase,s?.round,room]);
  useEffect(()=>{if(!bot||!local||local.phase==="finished")return;const timer=setTimeout(()=>setLocal(old=>old===local?botBluff(old):old),1100);return()=>clearTimeout(timer);},[bot,local]);
- async function guard(fn){if(lock.current)return;lock.current=true;setBusy(true);setError("");try{await fn();}catch(e){setError(e.message||"Aktion fehlgeschlagen.");}finally{lock.current=false;setBusy(false);}}
+ async function guard(fn){if(lock.current)return;lock.current=true;setBusy(true);setError("");try{await fn();}catch(e){setError(friendlyError(e,"Aktion fehlgeschlagen."));}finally{lock.current=false;setBusy(false);}}
  async function build(config,generations,num,previous){
  if(kind==="bluff"){if(!Number.isInteger(config.target)||config.target<10||config.target>1000)throw Error("Zielpunkte: 10 bis 1000 eingeben.");return createBluff(await loadCards(sampleIds(generations,num*config.handSize+24)),num,config);}
  if(kind==="imposter")return previous?createImposter(previous.ids,num,config,previous.round+1,previous.scores):createImposter(sampleIds(generations,Math.min(50,Math.max(1,config.offers))),num,config);
