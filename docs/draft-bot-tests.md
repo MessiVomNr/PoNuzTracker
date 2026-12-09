@@ -110,3 +110,22 @@ Zusätzliche Dateien:
 - Baseline mit realen Daten: 500 Drafts, 2.146.582 erfolgreiche Prüfbedingungen. Höchste BST: alle acht Bots 10–18 % anteilige Siegquote. Niedrigste BST: Warte-Walter 17 %, Sicherungs-Simon 3 %, Statistik-Stefan 1 %. Typenvielfalt: Spar-Sarah 26,7 %, Blockade-Benni 4,3 %. Weitere Balanceprüfungen nötig.
 
 Ein Fehler bei freiwilligen Blind-Geboten unterhalb des eigenen Pflichtblinds wurde durch die Matrix entdeckt und behoben. Die Zahlen stammen aus direkter Ausführung der JavaScript-Testmodule, nicht aus einem vollständigen lokalen npm-/Browser-Build. Vor Merge weiterhin Cloudflare-Preview, vollständigen Build und echte Multiplayer-Auktionen testen.
+
+
+## UI-Überarbeitung und weiteres Balancing – 09.12.2026
+
+Stand des erfolgreich von Cloudflare gebauten Codes: `b9d62ebc7c2b8d68596b24875a626f515a4910be`.
+- Branch-Preview: https://feature-draft-bot-overhaul.ponuztracker.pages.dev
+- Unveränderliche Preview des geprüften Deployments: https://605c8087.ponuztracker.pages.dev
+- Cloudflare-GitHub-Check: success; kein bestätigter Browser-/Multiplayer-Test.
+
+Neu: 67 Persönlichkeitsbeschreibungen, ausklappbare Pool-Auswahl, Live-Rangliste, goldene Pflichtblind-Markierung, sichtbare feste und optional verborgene zufällige Persönlichkeiten, Ergebnis-Kaufstatistiken, lokale Standardform-Daten, feste Zieltypen und Typenhäufigkeit aus dem erlaubten Pool. Offene zielbasierte Auktionen ohne Pflichtblind können auch ohne Gebot enden. Mega-Daten werden separat geladen.
+
+Letzter Logiktest: 1.500 Matrix-Drafts (3.865.353 Prüfbedingungen, keine Partie ohne gewerteten Sieger, 4.434 Kompensationen), 500 Baseline-Drafts (2.124.066 Prüfbedingungen), 50 synthetische Regression-Drafts (287.279 Prüfbedingungen). Summe: 2.050 Drafts, 6.276.698 erfolgreiche Prüfbedingungen; keine fehlenden Persönlichkeitsbeschreibungen. Baseline-Siegquoten (100 Partien je Ziel, acht Bots):
+- Hohe BST: 10–18 %.
+- Niedrige Durchschnitts-BST: 5–25 %; Sicherungs-Simon 5 %, Statistik-Stefan 16 %.
+- Meiste Pokémon: 11,5–16,5 %.
+- Meiste eines Typs: 4,8–21 %.
+- Typenvielfalt: 8,4–15,6 %.
+
+Nächster Schritt: tatsächliche Vorschau im Browser testen (zuerst Bot-only, dann zwei Clients, alle drei Auktionsmodi, Pflichtblind, Teamlimits, kein Gebot, Verlierer-Kompensation, Ergebnisanzeige und Reconnect). Noch kein Merge mit master. Die Logiktests sind kein Nachweis der korrekten Firebase-Transaktionen und der UI-Darstellung.
