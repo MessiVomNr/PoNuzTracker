@@ -3367,6 +3367,14 @@ function doAllIn() {
   if(canSubmitBid)setBidInput(bidBounds.max);
 }
 
+function quickBid100() {
+  if (phase !== "auction" || isBlindMode || !draft.current || !canSubmitBid) return;
+  const next = round100((draft.highestBid || 0) + 100);
+  if (next < bidBounds.min || next > bidBounds.max) return;
+  setBidInput(next);
+  return placeBid(next);
+}
+
 function submitBid() {
   if(!canSubmitBid)return;
   const safeBid = clampBidToRules(bidInput);
@@ -3390,14 +3398,14 @@ useEffect(() => {
 
 if (d.togglePause && comboMatches(e, d.togglePause)) {e.preventDefault(); togglePauseTimer(); return;}
 
+    if (d.quickBid100 && comboMatches(e, d.quickBid100)) {
+      if (isBlindMode) return;
+      e.preventDefault();
+      if (!e.repeat) quickBid100();
+      return;
+    }
     if (d.plus100 && comboMatches(e, d.plus100)) { e.preventDefault(); bumpBid(100); return; }
     if (d.minus100 && comboMatches(e, d.minus100)) { e.preventDefault(); bumpBid(-100); return; }
-
-    if (d.plus10 && comboMatches(e, d.plus10)) { e.preventDefault(); bumpBid(10); return; }
-    if (d.minus10 && comboMatches(e, d.minus10)) { e.preventDefault(); bumpBid(-10); return; }
-
-    if (d.plus1 && comboMatches(e, d.plus1)) { e.preventDefault(); bumpBid(1); return; }
-    if (d.minus1 && comboMatches(e, d.minus1)) { e.preventDefault(); bumpBid(-1); return; }
 
     if (d.allIn && comboMatches(e, d.allIn)) { e.preventDefault(); doAllIn(); return; }
     if (d.bidSubmit && comboMatches(e, d.bidSubmit)) { e.preventDefault(); submitBid(); return; }
@@ -3405,7 +3413,7 @@ if (d.togglePause && comboMatches(e, d.togglePause)) {e.preventDefault(); toggle
 
   window.addEventListener("keydown", onDraftHotkeys);
   return () => window.removeEventListener("keydown", onDraftHotkeys);
-}, [phase, bidInput, myTeamId, auction?.draft?.highestBid, selectedBidKey, bidBounds.min, bidBounds.max, canSubmitBid, draft.auctionCountDone]);
+}, [phase, bidInput, myTeamId, auction?.draft?.highestBid, selectedBidKey, bidBounds.min, bidBounds.max, canSubmitBid, draft.auctionCountDone, isBlindMode, draft.current]);
 
 async function placeBotBid(botTeamId, amountRaw) {
   if (!meIsHost) return;
@@ -6540,11 +6548,7 @@ function teamTitle(tid) {
                 {!isBlindMode && (
                   <button
                     style={btnGhost}
-                    onClick={() => {
-                      const next = round100((draft.highestBid || 0) + 100);
-                      setBidInput(next);
-                      placeBid(next);
-                    }}
+                    onClick={quickBid100}
                     disabled={!canSubmitBid || !draft.current}
                     title="Bietet automatisch 100 über dem aktuellen Höchstgebot"
                   >
