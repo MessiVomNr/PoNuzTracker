@@ -55,7 +55,9 @@ export default function ExtraPartyGames({kind}){
  const lock=useRef(false);
  const online=mode==="online",bot=mode==="bot",count=bot||kind==="ships"?2:n;
  const s=online?record?.gameJson?JSON.parse(record.gameJson):null:local;
- const my=online?(record?.players||[]).indexOf(uid):0,host=!online||my===0;
+ 
+ useEffect(()=>{const refresh=()=>{if(!s&&!room)setNames(old=>old.map((n,i)=>i===0?defaultPlayerName():n));};window.addEventListener("pnt-profile-changed",refresh);return()=>window.removeEventListener("pnt-profile-changed",refresh);},[s,room]);
+const my=online?(record?.players||[]).indexOf(uid):0,host=!online||my===0;
  const players=online?record?.playerNames||[]:Array.from({length:count},(_,i)=>bot&&i===1?"Pokémon-Bot":cleanName(names[i],i));
  const name=i=>players[i]||"Spieler "+(i+1);
  const setOption=(k,v)=>setCfg(c=>({...c,[k]:v}));
