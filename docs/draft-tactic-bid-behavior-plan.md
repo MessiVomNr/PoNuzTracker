@@ -40,3 +40,14 @@ Alle Zeiten sind Vorschläge, abhängig vom Timer. Verdeckte Modi: kein Zugriff 
 3. Globale Bietverhalten planen Zeit und Gebotsschritt aus freigegebenen Optionen. Gebotsannahme prüft Regeln erneut; Pflichtblinds bleiben unabhängig.
 4. Lobby: zwei getrennte Pools, Sammelpresets, Duplikate getrennt, Tooltips und feste/geheime Auswahl. Ergebnis: Taktik, Bietverhalten, Ausgaben, Kaufverlauf.
 5. Tests: jede Taktik mit jedem globalen Verhalten, fünf Schwierigkeitsgrade, drei Modi, Zeitgrenzen, Rivalenwechsel, keine ungültigen Gebote, schneller und echter Ablauf.
+
+
+## Umsetzung – Taktik und globales Bietverhalten (09.12.2026)
+- Neue Drafts verwenden Bot-Modell v2. Taktik (intern behavior1) bleibt zielabhängig, Bietverhalten (bidBehavior) ist unabhängig vom Schwierigkeitsgrad und Spielziel. 20 globale Stile, getrennte Pools und Duplikatoptionen, Sammelkonfiguration und individuelle Auswahl. Alte fest gewählte zweite Taktiken werden nicht als neue Bietstile missverstanden, sondern auf Keine migriert; bisheriges Zufall bleibt Zufall. Die klassischen reinen Timing-Altwerte sniper/pingpong/mitlaeufer/nachahmer bleiben aus Kompatibilitätsgründen auswählbar, wirken als neutrale Taktik; das eigentliche Timing kommt aus dem neuen Bietstil.
+- Taktik entscheidet über Interesse und Preisobergrenze; globale Stile wählen nur erlaubte Schritte und Reaktionszeiten. Rivalen und Revanche verwenden öffentliche Gegnerinformationen, keine Geheimgebote. Bei Blind bleiben Gebotshöhe und Optionen taktisch bestimmt.
+- Neue offene Drafts starten den Timer auch ohne erstes Gebot; unverkaufte Angebote können ablaufen, damit keine Bot-Taktik durch erzwungene freiwillige Startgebote umgangen wird. Rotierende Pflichtblinds bleiben unabhängig.
+- Schnellsimulation nutzt dieselbe Bietstil-Funktion mit virtueller Zeit; keine exakte Reproduktion von Netzwerklatenz/Browser-Timer/Firestore.
+- Neuer Test: `node scripts/test-draft-bots.cjs --styles` (20.100 Kombinationen, 42 vollständige synthetische Drafts, letzter direkter Logiklauf 30.934 erfolgreiche Prüfbedingungen).
+- Profil: Szenen-Avatare auf 64 % verkleinert und tiefer platziert, Schatten; 7 Szenen neu komponiert (Meer, Strand, Sonnenuntergang, Wald, Graswiese, Weltall, Schrottplatz), alle 18 bleiben verfügbar. 6 animierte Namensstile + statisch, respektieren reduced motion, Nameffekt wird in neue Online-Räume übernommen. Stabiler Kosmetik-Katalog mit 1.066 Einträgen für spätere Freischaltung.
+- Münzen, XP, Level und Shop sind noch nicht aktiv. Spätere serverseitige Fortschrittsverwaltung mit bestätigten Spielabschlüssen, eindeutigen Match-IDs, doppelter Vergabe vorbeugen, Bot-only/Schnellsimulationen standardmäßig ohne Belohnung (Vorschlag), Preise und Levelkurve noch abstimmen. Aktuell alle Kosmetika frei.
+- Branch feature/draft-bot-overhaul; vollständiger Browser-, Echtzeit-/Firebase-Test und letzter Cloudflare-Build noch zu prüfen. Produktionsbranch master unverändert.
