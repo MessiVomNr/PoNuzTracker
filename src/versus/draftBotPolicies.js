@@ -128,8 +128,8 @@ function singleGoalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highes
    score*=p.total<=300?1.35:0.65+progress*.4;
    if(s.forcedBlindEnabled!==false&&p.total<=260)urgency+=.35;
   }
-  if(i===3&&p.total<=300)score*=1.3;
-  if(i===6)score*=p.total<300?1.2:1;
+  if(i===3){score*=p.total<=300?1.45:.90; if(team.length>=min)urgency*=1.18;}
+  if(i===6){score*=p.total<=300?1.5:.85; if(p.total<=250)urgency+=.20;}
   if(i===7&&competitors.some(t=>t.length>=min&&totals(t,data)/t.length<(ownTotal+p.total)/(team.length+1)))urgency+=.15;
   reason="Ø nach Kauf "+Math.round((ownTotal+p.total)/(team.length+1))+" · "+team.length+"/"+max;
  }else if(goal==="count"){
@@ -140,7 +140,9 @@ function singleGoalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highes
  }else if(goal==="sameType"){
   const ordered=Object.keys(own).sort((a,b)=>own[b]-own[a]||a.localeCompare(b));
   const fixed=bot.targetType||null;
-  const target=(i===0||i===4)&&fixed?fixed:ordered[0]||types[0];
+  const frequency=d.typeFrequency||{};
+  const common=[...types].sort((a,b)=>(frequency[b]||0)-(frequency[a]||0))[0];
+  const target=(i===0||i===4)&&fixed?fixed:i===3?([...ordered,...types].sort((a,b)=>((own[b]||0)*20+(frequency[b]||0)/10)-((own[a]||0)*20+(frequency[a]||0)/10))[0]||common):ordered[0]||common;
   const gain=Math.max(bestType(own),...types.map(t=>(own[t]||0)+1))-bestType(own);
   score=team.length?(types.includes(target)?1.2:gain?.8:.08):1;
   if(i===0||i===4)score=types.includes(target)?1.4:.04;
@@ -152,10 +154,10 @@ function singleGoalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highes
  }else{
   score=fresh/1.5;
   if(!fresh)return {bid:0,score:0,reason:"Keine neuen Typen"};
-  if(i===1||i===6)score*=types.some(t=>!own[t]&&["ice","dragon","ghost","steel","fairy"].includes(t))?1.25:1;
+  if(i===1||i===6){const freq=d.typeFrequency||{};const values=Object.values(freq);const mean=values.length?values.reduce((a,b)=>a+b,0)/values.length:0;const rare=types.some(t=>!own[t]&&(mean?freq[t]<mean*.75:["ice","dragon","ghost","steel","fairy"].includes(t)));score*=rare?1.22:1;}
   if(i===2)score*=fresh===2?1.12:.9;
   if(i===3)score*=Object.keys(own).length>=10?1.35:1;
-  if(i===5&&highestTeamId){const rival=counts(d.teams?.[highestTeamId]||[],data);if(types.some(t=>!rival[t]))score*=1.25;}
+  if(i===5&&highestTeamId){const rival=counts(d.teams?.[highestTeamId]||[],data);if(Object.keys(rival).length>=oppDiverse-1&&types.some(t=>!own[t]&&!rival[t]))score*=1.08;}
   urgency+=clamp((oppDiverse-Object.keys(own).length)/8,0,.6)*progress;
   reason="+"+fresh+" neue Typen";
  }
@@ -164,13 +166,13 @@ function singleGoalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highes
  const phase=profile[1]*(1-progress)+progress*(i===7&&goal==="bst"||i===4&&goal==="count"?1.5:1.15);
  const unit=Math.min(budget/expected,market*1.35);
  // Competitive goals reward marginal progress rather than large jumps. Keep personalities, but moderate their premiums.
- const priceStyle=goal==="lowBst"?profile[0]:1+(profile[0]-1)*(goal==='bst'?.09:.35);
+ const priceStyle=goal==="lowBst"?profile[0]*(i===6?1.2:1):1+(profile[0]-1)*(goal==='bst'?.09:goal==="diverseTypes"?.12:.35);
  const phaseStyle=goal==="lowBst"?(i===2&&p.total<=300?Math.max(1.05,phase):phase):1+(phase-1)*(goal==='bst'?.22:.45);
  let cap=Math.min(budget-reserve,Math.max(100,unit*score*priceStyle*phaseStyle*urgency*skill));
  if(goal==='bst'&&remaining>1)cap=Math.min(cap,unit*(p.total/450)*1.12);
  if(goal==="count")cap=Math.min(cap,unit*(1.10+progress*.25)*(1+(profile[0]-1)*.15));
  if(goal==="sameType"&&score>.1)cap=Math.min(budget,Math.max(cap,unit*(.9+progress*.9)));
- if(goal==="diverseTypes")cap=Math.min(cap,unit*(fresh===2?1.35:.8)*(1+progress*.35));
+ if(goal==="diverseTypes")cap=Math.min(cap,unit*(fresh===2?1.28:.78)*(1+progress*.35));
  if(goal==="lowBst"&&team.length<lowLimits(s).min&&expected<=1.5)cap=budget-reserve;
  if(goal==="lowBst")cap=Math.min(cap,budget-reserve);
  if(goal!=="lowBst"&&remaining===1)cap=budget;
@@ -194,4 +196,12 @@ export function goalBotPlan(args){
  const min=(args.highestBid||0)+100;
  const bid=amount>=min&&cap>=min?Math.min(amount,cap):0;
  return {bid:args.blind&&!voluntaryAllowed(args.draft,args.settings,args.bot.teamId,optionKeyOf(args.poke),bid)?0:bid,cap,score,reason:first.reason+" / "+second.reason};
+}
+
+// Derive a stable preferred type from public pool composition, never the future draw order.
+export function preferredBotType(bot,frequency,rng=Math.random){
+ if(!["Mono-Marvin","Sturkopf-Sascha"].includes(bot.behavior1)&&!["Mono-Marvin","Sturkopf-Sascha"].includes(bot.behavior2))return null;
+ const choices=Object.keys(frequency||{}).filter(t=>frequency[t]>0).sort((a,b)=>frequency[b]-frequency[a]||a.localeCompare(b));
+ const viable=choices.slice(0,Math.max(1,Math.ceil(choices.length/2)));
+ return viable[Math.floor(rng()*viable.length)]||null;
 }
