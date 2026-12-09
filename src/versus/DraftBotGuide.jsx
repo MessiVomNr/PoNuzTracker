@@ -14,7 +14,8 @@ export default function DraftBotGuide({buttonStyle,initialGoal="all",defaultMode
  const [expanded,setExpanded]=useState({}),[minimized,setMinimized]=useState(false);
  const ref=useRef(null),trigger=useRef(null);
  const close=()=>{setMode("closed");setMinimized(false);};
- function open(next){setGoal(initialGoal);setQuery("");setTab("tactics");setExpanded({});setMinimized(false);setMode(next);}
+ function open(next){window.dispatchEvent(new CustomEvent("pnt-guide-open",{detail:trigger.current}));setGoal(initialGoal);setQuery("");setTab("tactics");setExpanded(initialGoal==="all"?{}:{[initialGoal]:true});setMinimized(false);setMode(next);}
+ useEffect(()=>{const onOpen=e=>{if(e.detail!==trigger.current)setMode("closed");};const onClose=()=>setMode("closed");window.addEventListener("pnt-guide-open",onOpen);window.addEventListener("pnt-guide-close",onClose);return()=>{window.removeEventListener("pnt-guide-open",onOpen);window.removeEventListener("pnt-guide-close",onClose);};},[]);
  useEffect(()=>{const d=ref.current;if(mode==="full"&&!d?.open)d?.showModal();else if(mode!=="full"&&d?.open)d.close();},[mode]);
  const q=query.trim().toLocaleLowerCase("de");
  const currentGroups=tab==="tactics"?tactics:styles.filter(g=>g.id===tab);
@@ -33,7 +34,7 @@ export default function DraftBotGuide({buttonStyle,initialGoal="all",defaultMode
  <details className="pnt-bot-guide-note"><summary>Gut zu wissen</summary><p>Zufall wählt aus dem erlaubten Pool. Keine bzw. Standard nutzt die Grundstrategie. Pflichtblinds sind unabhängig von der Taktik. Bei verdeckten Geboten bleibt die Gebotshöhe taktisch bestimmt. Rivalen kennen keine fremden Geheimgebote. Bei BST-Durchschnittszielen dürfen freiwillige Käufe den Durchschnitt nach Erreichen der Mindestanzahl nicht verschlechtern.</p></details>
  </div>}</>;
  return <><button ref={trigger} type="button" className="pnt-bot-guide-trigger" style={buttonStyle} onClick={()=>mode==="closed"?open(defaultMode):close()}>Bot-Lexikon</button>
- {mode==="full"&&createPortal(<dialog ref={ref} className="pnt-bot-guide" aria-label="Bot-Lexikon" onCancel={e=>{e.preventDefault();close();}} onClick={e=>{if(e.target===ref.current)close();}}>{content}</dialog>,document.body)}
- {mode==="side"&&createPortal(<aside className={"pnt-bot-guide pnt-guide-side"+(minimized?" pnt-guide-minimized":"")} aria-label="Bot-Lexikon Seitenleiste">{content}</aside>,document.body)}
+ {mode==="full"&&createPortal(<dialog ref={ref} className="pnt-bot-guide" aria-label="Bot-Lexikon" onCancel={e=>{e.preventDefault();close();}} onClick={e=>{e.stopPropagation();if(e.target===ref.current)close();}}>{content}</dialog>,document.body)}
+ {mode==="side"&&createPortal(<aside className={"pnt-bot-guide pnt-guide-side"+(minimized?" pnt-guide-minimized":"")} aria-label="Bot-Lexikon Seitenleiste" onClick={e=>e.stopPropagation()}>{content}</aside>,document.body)}
  </>;
 }
