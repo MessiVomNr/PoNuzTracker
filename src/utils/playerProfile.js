@@ -50,6 +50,7 @@ export const NAME_EFFECTS=[["none","Statisch"],["wave","Ozean-Welle"],["pulse","
 export const validNameEffect=v=>NAME_EFFECTS.some(([id])=>id===v)?v:"none";
 export const nameEffectClass=v=>"pnt-name-effect pnt-name-"+validNameEffect(v);
 export function nameStyle(value,effect="none"){
+ effect=validNameEffect(effect);
  const animated={rainbow:"#ff929d,#ffda88,#83e7a5,#82cfff,#d5a5ff,#ff929d",fire:"#fff4aa,#ff9e61,#ff716e,#fff4aa",aurora:"#8af8d3,#86bfff,#c8a4ff,#8af8d3",wave:"#a1f4ff,#57b7ef,#a1f4ff",shimmer:"#c99649,#fff5c3,#efbd5b,#c99649"};
  if(animated[effect])return {backgroundImage:"linear-gradient(110deg,"+animated[effect]+")",backgroundClip:"text",WebkitBackgroundClip:"text",color:"transparent",WebkitTextFillColor:"transparent"};
  const v=validNameColor(value);
@@ -78,9 +79,18 @@ export function savePlayerProfile(profile){
 }
 // Keep legacy numeric avatar values readable; new rooms store a small validated appearance object.
 export function roomAvatar(value){
- const p=getPlayerProfile();return avatarAppearance(value&&typeof value==="object"?value:{id:value??p.avatar,background:p.background,nameColor:p.nameColor});
+ const p=getPlayerProfile();return avatarAppearance(value&&typeof value==="object"?value:{id:value??p.avatar,background:p.background,nameColor:p.nameColor,nameEffect:p.nameEffect});
 }
 export const defaultPlayerName=()=>getPlayerProfile().name;
 const SPRITES="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/";
 export const avatarUrl=value=>SPRITES+"pokemon/other/official-artwork/"+validAvatar(value)+".png";
 export const avatarFallback=value=>SPRITES+"pokemon/"+validAvatar(value)+".png";
+
+// Stable cosmetic IDs for a future server-owned unlock catalogue. All are free in the current preview.
+export const COSMETIC_CATALOG=Object.freeze([
+ ...AVATAR_IDS.map(id=>({id:"pokemon:"+id,kind:"avatar",value:id})),
+ ...SCENES.map(([id,label])=>({id,kind:"background",value:id,label})),
+ ...BACKGROUNDS.map(([id,label])=>({id:"background:"+id,kind:"background",value:id,label})),
+ ...NAME_EFFECTS.map(([id,label])=>({id:"name-effect:"+id,kind:"nameEffect",value:id,label})),
+ ...NAME_GRADIENTS.map(([label,a,b])=>({id:"name-gradient:"+label.toLowerCase(),kind:"nameColor",value:"gradient:"+a+":"+b,label}))
+]);
