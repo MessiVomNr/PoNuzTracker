@@ -1,3 +1,4 @@
+import DraftBotGuide from "./DraftBotGuide";
 import {defaultPlayerName,getPlayerProfile} from "../utils/playerProfile";
 import {friendlyError} from "../utils/friendlyError";
 // src/versus/VersusHome.jsx
@@ -277,6 +278,7 @@ export default function VersusHome() {
         <header className="versus-home-header">
           <span className="pnt-kicker">Draft & Versus</span>
           <h1 className="pnt-title">Versus</h1>
+          <div style={{margin:"12px 0"}}><DraftBotGuide/></div>
           <p className="pnt-subtitle">
             Erstelle eine neue Lobby oder tritt einem bestehenden Draft-Room bei.
           </p>
