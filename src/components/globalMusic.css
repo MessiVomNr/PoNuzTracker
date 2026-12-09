@@ -12,3 +12,6 @@ body .global-music .music-select-options button:hover,body .global-music .music-
 body .global-music .music-select-options button[aria-selected=true]{background:#214b43;border-color:#4f9d83;color:#bff7df}
 .global-music button:focus-visible{outline:2px solid #83d9ec;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.music-select-chevron{transition:none}}
+
+/* On short screens keep all options reachable without clipping above the viewport. */
+@media(max-height:650px){.global-music-panel{max-height:calc(100dvh - 76px);overflow-y:auto;overscroll-behavior:contain}.music-select-options{position:static;max-height:180px;box-shadow:none}}
