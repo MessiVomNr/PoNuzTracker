@@ -140,3 +140,6 @@ Die bisherige gemeinsame Bietverhalten-Auswahl wird durch zwei unabhängige Slot
 | Schritt-Chaot | Wählt zufällig eine erlaubte Schrittstrategie. |
 
 Testbefehl: `node scripts/test-draft-bots.cjs --styles`. Direkter Logiklauf: 120.600 Kombinationen, 42 vollständige synthetische Drafts, 182.444 erfolgreiche Prüfbedingungen. Kein abschließender Browser-/Multiplayer-Test.
+
+## Bedienung und Darstellung
+Das Bot-Lexikon ist auch unter Steuerung, in den Draft-Einstellungen und in der individuellen Bot-Konfiguration erreichbar. Vollansicht und nichtmodale rechte Seitenleiste (minimierbar) verwenden dieselben Inhalte, Suche und Filter. Kategorien können einzeln oder gemeinsam geöffnet/geschlossen werden. Auf kleinen Displays erscheint die Seitenansicht unten. Die mobile Nuzlocke-Ansicht hat Zurück/Weiter-Touchbuttons für die bestehende Level-Cap-Checkliste. Pokédex und Pokémon-Info verwenden das vorhandene DexBackground-Bild mit reduzierter Abdunklung und eine gemeinsame sechsstufige Farbskala für Basiswerte und BST. Die BST bleibt die Summe der sechs Basiswerte, auch in der Levelsimulation. 27 gezielte Logik-/Quellcode-Integrationsprüfungen erfolgreich; Browser- und Mobiltest offen.
