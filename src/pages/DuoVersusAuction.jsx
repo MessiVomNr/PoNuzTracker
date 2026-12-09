@@ -3383,7 +3383,7 @@ useEffect(() => {
   if (phase !== "auction") return;
 
   function onDraftHotkeys(e) {
-    if (isTypingTarget(document.activeElement)) return;
+    if (e.defaultPrevented || isTypingTarget(document.activeElement) || document.querySelector(".pnt-bot-guide[open]") || document.activeElement?.closest?.(".pnt-bot-guide")) return;
 
     const hk = loadHotkeys();
     const d = hk?.draft || {};
