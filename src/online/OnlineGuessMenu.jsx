@@ -1,7 +1,7 @@
-import {defaultPlayerName,getPlayerProfile} from "../utils/playerProfile";
+import {defaultPlayerName} from "../utils/playerProfile";
 import {friendlyError} from "../utils/friendlyError";
 // src/online/OnlineGuessMenu.jsx
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   createOnlineGuessRoom,
@@ -51,6 +51,8 @@ export default function OnlineGuessMenu() {
   const navigate = useNavigate();
 
   const [playerName, setPlayerName] = useState(getSavedName);
+ useEffect(()=>{const refresh=()=>{setPlayerName(defaultPlayerName());};window.addEventListener("pnt-profile-changed",refresh);return()=>window.removeEventListener("pnt-profile-changed",refresh);},[]);
+
   const [roomCode, setRoomCode] = useState(getSavedRoomCode);
   const [loadingText, setLoadingText] = useState("");
   const [errorText, setErrorText] = useState("");
