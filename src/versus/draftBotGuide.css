@@ -34,3 +34,23 @@ body .pnt-bot-guide input.pnt-bot-guide-search{width:100%;padding:11px 12px;bord
 @media(max-width:600px){.pnt-bot-guide-header,.pnt-bot-guide-body,.pnt-bot-guide footer{padding:12px}.pnt-bot-guide-grid,.pnt-bot-guide-intro{grid-template-columns:1fr}.pnt-bot-guide-header h2{font-size:19px}}
 
 .pnt-bot-guide-intro{grid-template-columns:repeat(3,minmax(0,1fr))}.pnt-bot-guide-tabs{flex-wrap:wrap}.pnt-bot-guide-tabs button{min-width:120px}@media(max-width:600px){.pnt-bot-guide-intro{grid-template-columns:1fr}}
+
+.pnt-bot-guide-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.pnt-bot-guide-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0;color:#aabed4;font-size:12px}
+.pnt-bot-guide-tools span{margin-right:auto}
+.pnt-bot-guide-group{border:1px solid #3b536d;border-radius:11px;overflow:hidden;margin:8px 0;background:#142236}
+body .pnt-bot-guide button.pnt-guide-group-toggle{width:100%;justify-content:space-between;text-align:left;border:0;border-radius:0;padding:13px;background:#1c3149}
+.pnt-guide-group-toggle span:first-child{display:grid;gap:3px}
+.pnt-guide-group-toggle small{font-weight:500;color:#b1c5d8}
+.pnt-bot-guide-grid{padding:9px}
+.pnt-bot-guide-note summary{cursor:pointer;font-weight:750}
+.pnt-guide-side{position:fixed;z-index:100001;right:12px;top:76px;width:min(385px,calc(100vw - 24px));max-height:calc(100dvh - 92px);display:flex;flex-direction:column;margin:0}
+.pnt-guide-side .pnt-bot-guide-header{padding:12px;align-items:center}
+.pnt-guide-side .pnt-bot-guide-header h2{font-size:18px}
+.pnt-guide-side .pnt-bot-guide-kicker{font-size:9px}
+.pnt-guide-side .pnt-bot-guide-body{padding:10px}
+.pnt-guide-side .pnt-bot-guide-grid{grid-template-columns:1fr}
+.pnt-guide-side .pnt-bot-guide-tabs button{min-width:0;font-size:11px;padding:8px 5px}
+.pnt-guide-side .pnt-bot-guide-filters button,.pnt-guide-side .pnt-bot-guide-tools button{font-size:11px;padding:6px 8px}
+.pnt-guide-side.pnt-guide-minimized{width:min(330px,calc(100vw - 24px))}
+@media(max-width:600px){.pnt-guide-side{top:auto;bottom:70px;right:8px;width:calc(100vw - 16px);max-height:60dvh}.pnt-bot-guide-actions button{padding:7px 8px!important}.pnt-bot-guide-header h2{font-size:18px}}
