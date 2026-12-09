@@ -1,6 +1,7 @@
-import {lowLimits} from "./draftBotPolicies";
+import {lowLimits,highBstAverage} from "./draftBotPolicies";
 import {bstPokemonKey,loadDraftBaseStats} from "./draftBst";
 export const DRAFT_GOALS=[["bst","Höchste Gesamt-BST"],["lowBst","Niedrigste Durchschnitts-BST"],["count","Meiste Pokémon"],["sameType","Meiste Pokémon eines Typs"],["diverseTypes","Meiste verschiedene Typen"]];
+export function draftGoalLabel(goal,settings){return goal==="bst"&&highBstAverage(settings)?"Höchste Durchschnitts-BST":DRAFT_GOALS.find(([key])=>key===goal)?.[1]||"Klassisch";}
 export function draftGoals(settings){
  const raw=Array.isArray(settings?.winGoals)?settings.winGoals:settings?.winCondition==="bst"?["bst"]:[];
  return raw.filter(key=>DRAFT_GOALS.some(([k])=>k===key)).slice(0,1);
@@ -12,7 +13,7 @@ export function rankDraftGoal(goal,teamIds,teams,data,settings={}){
   values.forEach(v=>{(v?.types||[]).forEach(t=>types.set(t,(types.get(t)||0)+1));});
   let value=null;
   if(goal==="count")value=team.length;
-  else if(goal==="bst"||goal==="lowBst"){if(values.every(v=>Number.isFinite(v?.total)))value=values.reduce((sum,v)=>sum+v.total,0)/(goal==="lowBst"?Math.max(1,team.length):1);}
+  else if(goal==="bst"||goal==="lowBst"){if(values.every(v=>Number.isFinite(v?.total)))value=values.reduce((sum,v)=>sum+v.total,0)/(goal==="lowBst"||goal==="bst"&&highBstAverage(settings)?Math.max(1,team.length):1);}
   else if(values.every(v=>v?.types?.length)){value=goal==="sameType"?Math.max(0,...types.values()):types.size;}
   const bestType=goal==="sameType"?[...types.entries()].filter(([,n])=>n===value).map(([t])=>t):[];
   return {tid,value,bestType,eligible:goal==="lowBst"?team.length>=lowLimits(settings).min&&team.length<=lowLimits(settings).max:team.length>0};
