@@ -1,3 +1,5 @@
+import {defaultPlayerName,getPlayerProfile} from "../utils/playerProfile";
+import {friendlyError} from "../utils/friendlyError";
 // src/duo/DuoLobby.jsx
 import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -18,10 +20,10 @@ export default function DuoLobby() {
         if (!id) throw new Error("Ungültige Room-ID.");
 
         // Name aus localStorage oder Default
-        const displayName = (localStorage.getItem("duoPlayerName") || "Spieler").trim() || "Spieler";
+        const displayName = (localStorage.getItem("duoPlayerName") || defaultPlayerName()).trim() || "Spieler";
 
         // Join in Firestore (damit du als Spieler wirklich drin bist)
-        await joinDuoRoom(id, { displayName });
+        await joinDuoRoom(id, { displayName,avatar:getPlayerProfile().avatar });
 
         // Active Room setzen (EncounterTable nutzt activeDuoRoomId)
         localStorage.setItem("activeDuoRoomId", id);
@@ -32,7 +34,7 @@ export default function DuoLobby() {
         nav("/table", { replace: true });
       } catch (e) {
         if (!alive) return;
-        setErr(e?.message || String(e));
+        setErr(friendlyError(e));
       }
     }
 
