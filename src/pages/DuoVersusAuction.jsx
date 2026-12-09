@@ -3002,7 +3002,8 @@ if (auctionModeStart === AUCTION_MODES.BLIND_MULTI) {
 // Das fixt besonders Runde 1, weil wir nicht erst auf einen späteren useEffect warten müssen.
 if(!current){window.alert("Der erlaubte Pokémon-Pool ist leer.");return;}
 const initialBlindBids = {};
-const initialForced=settings.forcedBlindEnabled!==false?forcedBlinds({teamIds:localTeamIds,budgets,teams},settings,currentOptions,getPokemonAuctionKey,Math.floor(Math.random()*localTeamIds.length)):{bids:{},cursor:0};
+const initialCursor=Math.floor(Math.random()*localTeamIds.length);
+const initialForced=settings.forcedBlindEnabled!==false?forcedBlinds({teamIds:localTeamIds,budgets,teams},settings,currentOptions,getPokemonAuctionKey,initialCursor):{bids:{},cursor:0};
 const firstForced=Object.values(initialForced.bids)[0];
     const startUpdate={
       "versus.auction.phase": "auction",
@@ -3059,7 +3060,7 @@ const firstForced=Object.values(initialForced.bids)[0];
     if(quick===true){
       const simulationSettings=startUpdate["versus.auction.settings"];
       const simulated=await simulateDraft({
-        initial:startUpdate["versus.auction.draft"],settings:simulationSettings,data:standardPokemonData,
+        initial:{...startUpdate["versus.auction.draft"],blindCursor:initialCursor},settings:simulationSettings,data:standardPokemonData,
         keyOf:getPokemonAuctionKey,statsKey:bstPokemonKey,familyIds:draftFamilyIds,makeTeamPokemon:makeDraftTeamPokemon,
         specialFlags:p=>getSpecialFlags(p.dexId,{isMega:!!p.formKey}),
         loadData:loadDraftGoalData,
