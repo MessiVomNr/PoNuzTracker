@@ -7,6 +7,7 @@ export const GOAL_BOTS = {
  diverseTypes:["Vielfalt-Viktor","Exoten-Egon","Combo-Conny","Lücken-Lars","Spar-Sarah","Blockade-Benni","Planungs-Pia","Sprint-Sven"]
 };
 export const goalOf=s=> (s?.winGoals?.[0] || (s?.winCondition==="bst"?"bst":"classic"));
+export const highBstAverage=s=>goalOf(s)==="bst"&&s?.bstScoring==="average";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function lowLimits(s){
  const minEnabled=s?.lowBstMinEnabled!==false,maxEnabled=s?.lowBstMaxEnabled!==false;
@@ -81,6 +82,13 @@ const counts=(team,data)=>{
  const m={};for(const p of team)for(const t of info(p,data)?.types||[])m[t]=(m[t]||0)+1;return m;
 };
 const totals=(team,data)=>team.reduce((a,p)=>a+(info(p,data)?.total||0),0);
+export function bstBotMayBuy(d,s,tid,poke,data){
+ const goal=goalOf(s);if(goal!=="lowBst"&&!highBstAverage(s))return true;
+ const team=d.teams?.[tid]||[],p=info(poke,data);
+ if(!Number.isFinite(p?.total)||team.some(x=>!Number.isFinite(info(x,data)?.total)))return false;
+ if(!team.length||goal==="lowBst"&&team.length<lowLimits(s).min)return true;
+ const sum=totals(team,data);return goal==="lowBst"?p.total*team.length<sum:p.total*team.length>sum;
+}
 const bestType=m=>Math.max(0,...Object.values(m));
 const PROFILE=[
  // price multiplier, early preference, step fraction, patience
@@ -114,19 +122,23 @@ function singleGoalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highes
  const profile=a.map((v,k)=>(v*2+b[k])/3);
  let score=0,urgency=1,reserve=0,reason="";
  if(goal!=="count"&&(!p||team.some(x=>!info(x,data))))return {bid:0,score:0,reason:"Pokémon-Daten fehlen"};
+ if(!bstBotMayBuy(d,s,tid,poke,data))return {bid:0,score:0,reason:"Kauf verbessert den BST-Durchschnitt nicht"};
  if(goal==="bst"){
-  score=p.total/450;
+  const average=highBstAverage(s),ownAvg=team.length?ownTotal/team.length:0;
+  score=average?clamp((p.total-350)/160,.05,2.4):p.total/450;
+  if(average&&team.length)score*=clamp((p.total-ownAvg)/80,.18,2);
   if(i===0)score*=clamp(Math.pow(p.total/450,.18),.8,1.08);
   if(i===1||i===4)score*=.94+Math.min(1.2,market/Math.max(100,highestBid+100))*.12;
-  if(i===2||i===5)urgency+=clamp((oppTotal-ownTotal)/2200,0,.20)*progress;
+  if(i===2||i===5){const gap=average?Math.max(0,...competitors.filter(t=>t.length&&t.every(x=>info(x,data))).map(t=>totals(t,data)/t.length))-ownAvg:oppTotal-ownTotal;urgency+=clamp(gap/(average?250:2200),0,.20)*progress;}
   if(i===3)score*=p.total>=580?1.05:.94+progress*.06;
   if(i===6&&highestTeamId){const rivalTotal=totals(d.teams?.[highestTeamId]||[],data);if(rivalTotal>=oppTotal-100)urgency+=.08;}
-  reason="BST "+p.total;
+  reason=average?"Ø nach Kauf "+((ownTotal+p.total)/(team.length+1)).toFixed(1):"BST "+p.total;
  }else if(goal==="lowBst"){
   const {min,max}=lowLimits(s),missing=Math.max(0,min-team.length),avg=team.length?ownTotal/team.length:Infinity;
   reserve=Math.max(0,missing-1-obligations.length)*100;
   const need=missing/Math.max(1,expected);
   score=clamp((540-p.total)/260,0,1.65);
+  if(missing===0&&team.length)score*=clamp((avg-p.total)/65,.15,1.8);
   if(team.length&&p.total>=avg&&missing===0)return {bid:0,score:0,reason:"Verschlechtert Durchschnitt"};
   if(missing>0){score=Math.max(score,clamp(need*(i===3?.95:i===5?.45:.7),0,1.3));urgency+=clamp(need-0.5,0,1);}
   if(i===0||i===5)score*=p.total<320?1.15:.8;
