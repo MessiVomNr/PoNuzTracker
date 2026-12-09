@@ -5136,6 +5136,7 @@ function teamTitle(tid) {
               <div style={lobbyHint}>Änderungen werden direkt für den Raum gespeichert.</div>
             </div>
 
+            <DraftBotGuide buttonStyle={btnGhostSmall} initialGoal={goalOf(settings)} defaultMode="side"/>
             <button type="button" style={modalCloseButton} onClick={() => setSettingsModal(null)}>
               Schließen
             </button>
@@ -5622,7 +5623,7 @@ function teamTitle(tid) {
           >
             Zurück zur Lobby
           </button>
-          <DraftBotGuide buttonStyle={btnGhostSmall} initialGoal={goalOf(settings)}/>
+          <DraftBotGuide buttonStyle={btnGhostSmall} initialGoal={goalOf(settings)} defaultMode="side"/>
 
           {(phase === "auction" || phase === "blindReveal" || phase === "results") && (
             <div
