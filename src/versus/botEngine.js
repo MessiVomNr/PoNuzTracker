@@ -150,8 +150,9 @@ export function buildBots({ botConfigs = [], startTeamIndex = 0 }) {
     const teamId = `team${startIdx + i + 1}`; // ✅ team ist 1-based
 
     const diff = String(cfg.difficulty || "normal");
-    let b1 = normalizeBehavior(cfg.behavior1 || "zufall");
-    let b2 = normalizeBehavior(cfg.behavior2 || "zufall");
+    const configBehavior=v=>{const raw=String(v||"zufall").trim();const normalized=normalizeBehavior(raw);return BOT_BEHAVIORS.includes(normalized)?normalized:raw;};
+    let b1 = configBehavior(cfg.behavior1 || "zufall");
+    let b2 = configBehavior(cfg.behavior2 || "zufall");
 
     // ✅ "zufall" bleibt pro Draft fix (seeded), nicht pro Bid wechselnd
     const rng = mulberry32(hashStr(`${cfg.id || `bot:${i + 1}`}|${cfg.seedBase || 0}|${i}`));
