@@ -65,3 +65,10 @@ body .pnt-profile-dialog .pnt-color-channel input[type=range]{appearance:auto;wi
 .pnt-color-channel span:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .pnt-gradient-edit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 @media(max-width:600px){.pnt-gradient-edit{grid-template-columns:1fr}.pnt-section-body{padding:9px}}
+
+/* Gradients must retain transparent text even inside the global button theme. */
+.pnt-name-presets{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:7px;margin:12px 0}
+body .pnt-name-presets button{background:#101d30;min-height:36px;font-weight:900}
+.pnt-scene-grid{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
+.pnt-scene-grid button>span{aspect-ratio:1.35}
+.pnt-profile-name strong[style*="gradient"]{width:fit-content;max-width:100%}
