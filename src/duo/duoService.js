@@ -1,4 +1,4 @@
-import {getPlayerProfile,validAvatar} from "../utils/playerProfile";
+import {getPlayerProfile,roomAvatar} from "../utils/playerProfile";
 // src/duo/duoService.js
 import { db, ensureAnonAuth } from "../firebase";
 import {
@@ -60,7 +60,7 @@ export async function createDuoRoom({ displayName, edition, linkMode, title, ava
   const player = {
     uid: user.uid,
     displayName: normalizeName(displayName),
-    avatar:validAvatar(avatar??getPlayerProfile().avatar),
+    avatar:roomAvatar(avatar??getPlayerProfile().avatar),
     joinedAtMs: nowMs(),
 
     // ✅ Presence initial
@@ -98,7 +98,7 @@ export async function joinDuoRoom(roomId, { displayName,avatar }) {
   const player = {
     uid: user.uid,
     displayName: normalizeName(displayName),
-    avatar:validAvatar(avatar??getPlayerProfile().avatar),
+    avatar:roomAvatar(avatar??getPlayerProfile().avatar),
     joinedAtMs: nowMs(),
 
     // ✅ Presence beim Join
