@@ -1,22 +1,25 @@
+import {defaultPlayerName,getPlayerProfile} from "../utils/playerProfile";
+import {friendlyError} from "../utils/friendlyError";
 // src/versus/VersusHome.jsx
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { createRoom, joinRoom, getStoredPlayerId, renameRoom } from "./versusService";
 import RecentVersusRoomsPanel from "./recentVersusRoomsPanel";
 import { upsertRecentVersusRoom, removeRecentVersusRoom } from "./recentVersusRooms";
-import { db } from "../firebase";
+import { db,ensureAnonAuth } from "../firebase";
 import { doc, runTransaction, getDoc } from "firebase/firestore";
 
 export default function VersusHome() {
   const nav = useNavigate();
 
-  const [name, setName] = useState(() => localStorage.getItem("versusPlayerName") || "Spieler");
+  const [name, setName] = useState(() => defaultPlayerName());
   const [lobbyTitle,setLobbyTitle]=useState("");
   const [modal,setModal]=useState(null),[editTitle,setEditTitle]=useState(""),[modalBusy,setModalBusy]=useState(false),[modalError,setModalError]=useState("");
   const dialogRef=useRef(null);
   useEffect(()=>{const d=dialogRef.current;if(modal&&d&&!d.open)d.showModal();else if(!modal&&d?.open)d.close();},[modal]);
   const [roomId, setRoomId] = useState("");
   const [err, setErr] = useState("");
+  useEffect(()=>{const update=()=>setName(defaultPlayerName());window.addEventListener("pnt-profile-changed",update);return()=>window.removeEventListener("pnt-profile-changed",update);},[]);
   const [hostMap, setHostMap] = useState({});
 
   useEffect(() => {
@@ -42,6 +45,7 @@ export default function VersusHome() {
 
   async function saveRecentRoom(rid) {
     try {
+      await ensureAnonAuth();
       const snap = await getDoc(doc(db, "versusRooms", rid));
       const data = snap.exists() ? snap.data() : null;
       const title = String(data?.title || data?.roomTitle || "").trim();
@@ -65,7 +69,7 @@ export default function VersusHome() {
 
     try {
       const displayName = normName(name);
-      const res = await createRoom({displayName,title:lobbyTitle});
+      const res = await createRoom({displayName,title:lobbyTitle,avatar:getPlayerProfile().avatar});
 
       const rid = normRoomId(res.roomId);
       const pid = String(res.playerId || "");
@@ -76,7 +80,7 @@ export default function VersusHome() {
 
       nav(`/versus/${rid}`);
     } catch (e) {
-      setErr(e?.message || String(e));
+      setErr(friendlyError(e));
     }
   }
 
@@ -92,7 +96,7 @@ export default function VersusHome() {
         return;
       }
 
-      const res = await joinRoom(rid, displayName);
+      const res = await joinRoom(rid, {displayName,avatar:getPlayerProfile().avatar});
 
       const finalRid = normRoomId(res.roomId);
       const pid = String(res.playerId || "");
@@ -103,7 +107,7 @@ export default function VersusHome() {
 
       nav(`/versus/${finalRid}`);
     } catch (e) {
-      setErr(e?.message || String(e));
+      setErr(friendlyError(e));
     }
   }
 
@@ -130,7 +134,7 @@ export default function VersusHome() {
 
       nav(`/versus/${rid}`);
     } catch (e) {
-      setErr(e?.message || "Reconnect fehlgeschlagen.");
+      setErr(friendlyError(e,"Die erneute Verbindung zur Lobby ist fehlgeschlagen."));
     }
   }
 
@@ -173,7 +177,7 @@ export default function VersusHome() {
       if(modal.kind==="rename"){await renameRoom(rid,getSessionPlayerIdForRoom(rid)||getStoredPlayerId(rid),editTitle);await saveRecentRoom(rid);}
       else{const ref=doc(db,"versusRooms",rid),pid=getSessionPlayerIdForRoom(rid)||getStoredPlayerId(rid);await runTransaction(db,async tx=>{const snap=await tx.get(ref);if(snap.exists()){if(snap.data().hostPlayerId!==pid)throw Error("Nur der Host darf die Lobby löschen.");tx.delete(ref);}});removeRecentVersusRoom(rid);}
       setModal(null);
-    }catch(e){setModalError(e.message||"Aktion fehlgeschlagen.");}finally{setModalBusy(false);}
+    }catch(e){setModalError(friendlyError(e,"Aktion fehlgeschlagen."));}finally{setModalBusy(false);}
   }
   function openRename(rid,title){setEditTitle(title||"");setModalError("");setModal({kind:"rename",rid});}
   async function ensureHostFlag(rid) {
@@ -298,7 +302,7 @@ export default function VersusHome() {
                 onChange={(e) => {
                   const v = e.target.value;
                   setName(v);
-                  localStorage.setItem("versusPlayerName", v);
+                  // This room name does not change the global profile.
                 }}
               />
             </label>
