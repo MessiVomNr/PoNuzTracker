@@ -3016,6 +3016,7 @@ const firstForced=Object.values(initialForced.bids)[0];
         budgetPerTeam,
         totalPokemon,
         botsConfig: botConfigsLobby,
+        botModelVersion:2,
         secondsPerBid,
         auctionMode: auctionModeStart,
         winCondition: bstMode?"bst":"classic",
@@ -3055,7 +3056,7 @@ const firstForced=Object.values(initialForced.bids)[0];
         hasStarted: !!current&&(startsBlind||!!firstForced),
         bannedDexIds: [],
       },
-      "versus.auction.timer": { running: !!current&&(startsBlind||!!firstForced||goalOf(settings)!=="classic"), paused: false, remaining: secondsPerBid },
+      "versus.auction.timer": { running: !!current, paused: false, remaining: secondsPerBid },
       "versus.auction.updatedAt": serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
@@ -3255,6 +3256,7 @@ const secondsPerBid = Math.max(5, clampInt(settings.secondsPerBid, 5, 60));
 
       tx.update(roomRef, {
         "versus.auction.draft.highestBid": amt,
+        "versus.auction.draft.bidStep": Number(d.bidStep||0)+1,
         "versus.auction.draft.highestTeamId": myTeamId,
         "versus.auction.draft.hasStarted": true,
         "versus.auction.timer.paused": false,
@@ -3429,6 +3431,7 @@ const onlyBotsMode = humansInTeams.length === 0;
 
     tx.update(roomRef, {
       "versus.auction.draft.highestBid": amt,
+        "versus.auction.draft.bidStep": Number(d.bidStep||0)+1,
       "versus.auction.draft.highestTeamId": botTeamId,
       "versus.auction.draft.hasStarted": true,
       "versus.auction.timer.paused": false,
@@ -3719,13 +3722,12 @@ useEffect(() => {
   draft?.poolIndex,
   JSON.stringify(draft?.bots || []),
   JSON.stringify(draft?.budgets || {}),
-  JSON.stringify(draft?.blindBids || {}),
   JSON.stringify((currentOptions || []).map((p) => getPokemonAuctionKey(p))),
   liveGoalData,
 ]);
 
 async function forceBotStartFromSpectator() {
-  if (!meIsHost||goalOf(settings)!=="classic") return;
+  if (!meIsHost||settings.botModelVersion===2||goalOf(settings)!=="classic") return;
   if (phase !== "auction") return;
 
   const hb = Number(draft?.highestBid ?? 0);
@@ -3872,13 +3874,13 @@ useEffect(() => {
   );
 
   // key verhindert Spam bei gleichen states
-  const sniperWindow=remainingSec<=2?"late":"early";
+  const sniperWindow=settings.botModelVersion===2?"scheduled":remainingSec<=2?"late":"early";
   const key = `${getPokemonAuctionKey(draft.current)}|hb${hb}|ht${ht}|left${picksLeft}|hs${draft.hasStarted ? 1 : 0}|data${JSON.stringify(specialGoalData)}|${sniperWindow}|paused${!!timer?.paused}`;
   if (lastBotReactKeyRef.current === key) return;
   lastBotReactKeyRef.current = key;
 
   // Opening = noch kein Bid, timer läuft nicht (bei dir läuft er erst nach erstem Bid)
-  const opening = goalOf(settings)==="classic"&&!draft.hasStarted && hb === 0 && !ht;
+  const opening = settings.botModelVersion!==2&&goalOf(settings)==="classic"&&!draft.hasStarted && hb === 0 && !ht;
   // Wir erkennen das NICHT über room.players (da bist du als Mensch drin),
   // sondern über "participants == 0" ODER "keine Human-Owner in teamOwners".
   const onlyBotsMode =
@@ -3886,8 +3888,7 @@ useEffect(() => {
     !Object.values(teamOwners || {}).some((oid) => oid && !String(oid).startsWith("bot:"));
 
 
-  const baseDelay = opening ? 900 : 250;
-  const randDelay = opening ? 1200 : 850;
+  
 
   const currentDex = Number(draft.current.dexId);
   const flags = getSpecialFlags(currentDex, { isMega: !!draft?.current?.formKey });
@@ -4137,7 +4138,7 @@ if (opening) {
   if (candidates.length === 0) return;
 
   // Each bot has its own reaction speed; high increments do not get automatic priority.
-  const chosen=candidates.map(c=>{const bot=bots.find(b=>b.teamId===c.teamId);const result=executeBidStyle({bot,plan:c,highestBid:hb,highestTeamId:ht,seconds:remainingSec||settings.secondsPerBid,round:draft.auctionCountDone,step:Math.floor(hb/300),lastWinner:draft.lastWinnerTeamId,leader:liveRanking?.winners?.[0]});return result?{...c,...result}:null;}).filter(Boolean).sort((a,b)=>a.delay-b.delay)[0];
+  const chosen=candidates.map(c=>{const bot=bots.find(b=>b.teamId===c.teamId);const result=executeBidStyle({bot,plan:c,highestBid:hb,highestTeamId:ht,seconds:remainingSec||settings.secondsPerBid,round:draft.auctionCountDone,step:draft.bidStep||0,lastWinner:draft.lastWinnerTeamId,leader:liveRanking?.winners?.[0]||[...(draft.teamIds||[])].sort((a,b)=>(draft.teams?.[b]?.length||0)-(draft.teams?.[a]?.length||0))[0]});return result?{...c,...result}:null;}).filter(Boolean).sort((a,b)=>a.delay-b.delay)[0];
   if(!chosen)return;
   const t=setTimeout(()=>{const live=draftLiveRef.current;if(live?.auctionCountDone!==draft.auctionCountDone||getPokemonAuctionKey(live?.current)!==getPokemonAuctionKey(draft.current)||Number(live?.highestBid||0)!==hb)return;placeBotBid(chosen.teamId,chosen.bid).catch(()=>{});},chosen.delay);
 
@@ -4159,8 +4160,9 @@ if (opening) {
   JSON.stringify(teamOwners || {}),
   settings?.participants,
   liveGoalData,
-  remainingSec<=2,
+  settings.botModelVersion!==2&&remainingSec<=2,
   timer?.paused,
+  timer?.running,
 ]);
 
   // ===== Host-only timer tick + award =====
@@ -4293,6 +4295,7 @@ if (opening) {
           teams,
           bannedDexIds: Array.from(bannedSet),
           auctionCountDone: nextAuctionCount,
+          lastWinnerTeamId:winners[0]?.teamId||null,bidStep:0,
           blindBids: d2.blindBids || {},
           blindReveal: {
             mode: modeHere,
@@ -4431,7 +4434,7 @@ if (opening) {
           return;
         }
 
-        if (!d.current || (goalOf(s)==="classic"&&(!d.hasStarted || !d.highestTeamId || !d.highestBid))) {
+        if (!d.current || (s.botModelVersion!==2&&goalOf(s)==="classic"&&(!d.hasStarted || !d.highestTeamId || !d.highestBid))) {
           await updateDoc(roomRef, {
             "versus.auction.timer.running": false,
             "versus.auction.updatedAt": serverTimestamp(),
@@ -4505,6 +4508,7 @@ if (opening) {
                 teams,
                 bannedDexIds,
                 auctionCountDone: nextAuctionCount,
+                lastWinnerTeamId:winnerTeam,bidStep:0,
                 current: null,
                 currentOptions: [],
                 blindBids: {},
@@ -4530,6 +4534,7 @@ if (opening) {
               teams,
               bannedDexIds,
               auctionCountDone: nextAuctionCount,
+              lastWinnerTeamId:winnerTeam,bidStep:0,
               poolIndex: nextIndex,
               current: nextCurrent,
               currentOptions: nextCurrent ? [nextCurrent] : [],
@@ -4538,7 +4543,7 @@ if (opening) {
               highestBid: nextBlind?.amount||0,
               highestTeamId: nextBlind?.teamId||null,
             },
-            "versus.auction.timer": { running: !!nextBlind||goalOf(s2)!=="classic", paused: false, remaining: secondsPerBid },
+            "versus.auction.timer": { running: s2.botModelVersion===2||!!nextBlind||goalOf(s2)!=="classic", paused: false, remaining: secondsPerBid },
             "versus.auction.updatedAt": serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
@@ -5995,7 +6000,7 @@ function teamTitle(tid) {
   {ownerId&&!ownerIsBot&&<PlayerAvatar avatar={playersById.get(String(ownerId))?.avatar} name={teamTitle(tid)} size={26}/>} {ownerId&&!ownerIsBot?<PlayerName avatar={playersById.get(String(ownerId))?.avatar} name={teamTitle(tid)}/>:teamTitle(tid)} {mine ? "(du)" : ""}
   {currentForced.some(b=>b.teamId===tid)&&<span style={{marginLeft:7,color:"#f5d477",fontSize:12,fontWeight:900}}>BLIND · {currentForced.filter(b=>b.teamId===tid).reduce((a,b)=>a+b.amount,0)}€</span>}
   {averageBst&&<div style={{fontSize:12,color:"#a6c7ff"}}>{(draft.teams?.[tid]||[]).length}{goals[0]==="lowBst"&&lowLimits(settings).maxEnabled?"/"+lowLimits(settings).max:""} Pokémon{goals[0]==="lowBst"&&lowLimits(settings).minEnabled?" · min. "+lowLimits(settings).min:""}{(draft.teams?.[tid]||[]).length>0&&(draft.teams[tid]||[]).every(p=>liveGoalData[bstPokemonKey(p)]?.total)? " · Ø "+((draft.teams[tid]||[]).reduce((a,p)=>a+liveGoalData[bstPokemonKey(p)].total,0)/draft.teams[tid].length).toFixed(1):""}</div>}
-  {(()=>{const b=draft.bots?.find(b=>b.teamId===tid);if(!b)return null;const cfg=(settings.botsConfig||[]).find(c=>c.id===b.id);const visible=(slot)=>settings.hideRandomBots===false||cfg?.[slot]&&cfg[slot]!=="zufall";const traits=[visible("behavior1")&&b.behavior1!=="none"?botLabel(b.behavior1):null,(settings.hideRandomBots===false||migrateBidStyle(cfg)!=="zufall")&&b.bidBehavior&&b.bidBehavior!=="none"?bidStyleLabel(b.bidBehavior):null].filter(Boolean);return <div style={{fontSize:11,opacity:.8}}>{DIFFICULTY_LABELS[b.difficulty]||b.difficulty}{traits.length?" · "+traits.join(" + "):" · Persönlichkeit verdeckt"}</div>;})()}
+  {(()=>{const b=draft.bots?.find(b=>b.teamId===tid);if(!b)return null;const cfg=(settings.botsConfig||[]).find(c=>c.id===b.id);const visible=(slot)=>settings.hideRandomBots===false||cfg?.[slot]&&cfg[slot]!=="zufall";const traits=[visible("behavior1")&&b.behavior1!=="none"?botLabel(b.behavior1):null,(settings.hideRandomBots===false||cfg&&migrateBidStyle(cfg)!=="zufall")&&b.bidBehavior&&b.bidBehavior!=="none"?bidStyleLabel(b.bidBehavior):null].filter(Boolean);return <div style={{fontSize:11,opacity:.8}}>{DIFFICULTY_LABELS[b.difficulty]||b.difficulty}{traits.length?" · "+traits.join(" + "):" · Persönlichkeit verdeckt"}</div>;})()}
   {String(teamOwners?.[tid] || "").startsWith("bot:") ? (
     <span style={{ marginLeft: 8, fontSize: 11, opacity: 0.8 }}>(BOT)</span>
   ) : null}
