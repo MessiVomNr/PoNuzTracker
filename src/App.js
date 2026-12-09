@@ -1,3 +1,4 @@
+import DraftBotGuide from "./versus/DraftBotGuide";
 import React, { useEffect } from "react";
 import { Routes, Route, useLocation } from "react-router-dom";
 import EncounterTable from "./EncounterTable";
@@ -81,6 +82,7 @@ function AppContent() {
       <GlobalEscapeMenu />
       <GlobalMusic />
       <GlobalPlayerProfile />
+      <DraftBotGuide key={location.pathname} shortcutOnly defaultMode="side"/>
       <StarterThemeProvider key={location.pathname}>
       <Routes>
         <Route path="/" element={<HomeMode />} />
