@@ -1,7 +1,7 @@
 export function runDraftBotTests(P,E,G,iterations=100){
  let assertions=0;
  const assert=(condition,message)=>{assertions++;if(!condition)throw Error(message);};
- const {GOAL_BOTS,goalBotPlan,forcedBlinds,voluntaryAllowed,voluntaryBounds,resolveConfigs,optionKeyOf,eligibleToBid}=P;
+ const {GOAL_BOTS,goalBotPlan,forcedBlinds,voluntaryAllowed,voluntaryBounds,resolveConfigs,optionKeyOf,eligibleToBid,lowLimits,teamCap,applyBotPreset}=P;
  let seed=12345678;
  const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  const ids=["a","b","c","d","e","f","g","h"];
@@ -31,6 +31,18 @@ export function runDraftBotTests(P,E,G,iterations=100){
  assert(G.draftGoals({winGoals:["count","bst"]}).length===1,"One goal");
  const rank=G.rankDraftGoal("lowBst",["a","b","c"],{a:[{dexId:1},{dexId:2}],b:[{dexId:3}],c:[{dexId:4},{dexId:5},{dexId:6}]},{"1":{total:300},"2":{total:300},"3":{total:100},"4":{total:200},"5":{total:200},"6":{total:200}},{lowBstMin:2,lowBstMax:3});
  assert(rank.winners.join(",")==="c","Rank by mean and exclude undersized team");
+ const uncapped={winGoals:["lowBst"],lowBstMinEnabled:false,lowBstMaxEnabled:false};
+ assert(lowLimits(uncapped).min===1&&teamCap(uncapped)===Infinity,"Both limits disabled");
+ assert(lowLimits({...uncapped,lowBstMaxEnabled:true}).max===6,"Only max enabled");
+ assert(lowLimits({...uncapped,lowBstMinEnabled:true}).min===4,"Only min enabled");
+ const limited=fixture(["a","b"]);limited.teams.a=Array(6).fill(pokemon[0]);
+ assert(eligibleToBid(limited,uncapped,"a"),"Uncapped team may bid");
+ assert(!eligibleToBid(limited,{winGoals:["lowBst"]},"a"),"Default max enforced");
+ const rOff=G.rankDraftGoal("lowBst",["a","b"],{a:[pokemon[0]],b:[]},data,uncapped);
+ assert(rOff.winners[0]==="a"&&!rOff.rows.find(r=>r.tid==="b").eligible,"Empty team excluded without min");
+ const preset=applyBotPreset([{id:"bot:1",difficulty:"easy",name:"A"}],{difficulty:"veryhard",behavior1:"zufall",behavior2:"zufall"});
+ assert(preset[0].id==="bot:1"&&preset[0].name==="A"&&preset[0].behavior2==="zufall","Bulk preset preserves identity");
+ assert(applyBotPreset(preset,{difficulty:"hard"})[0].behavior2==="none","Secondary requires very hard");
  for(const behavior of E.BOT_BEHAVIORS.filter(x=>!["none","zufall"].includes(x))){
   for(let n=0;n<100;n++){
    const budget=100+Math.floor(rng()*100)*100,hb=Math.floor(rng()*100)*100,left=1+Math.floor(rng()*48);
