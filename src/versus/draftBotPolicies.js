@@ -97,7 +97,7 @@ function singleGoalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highes
  const progress=clamp(1-remaining/Math.max(1,Number(d.totalPokemon||s.totalPokemon||1)),0,1);
  const competitors=(d.teamIds||[]).filter(x=>x!==tid).map(x=>d.teams?.[x]||[]);
  const market=Math.max(100,Object.values(d.budgets||{}).reduce((a,b)=>a+Number(b||0),0)/Math.max(1,remaining*(blind&&s.auctionMode==="blind_multi"?Number(s.blindMultiCount||3):1)));
- const expected=Math.max(1,remaining/Math.max(1,(d.teamIds||[]).filter(x=>eligibleToBid(d,s,x)).length));
+ const expected=Math.max(1,remaining*(blind&&s.auctionMode==='blind_multi'?Math.max(1,Math.min(Number(s.blindMultiCount||3),(d.teamIds||[]).length)):1)/Math.max(1,(d.teamIds||[]).filter(x=>eligibleToBid(d,s,x)).length));
  const own=counts(team,data),types=p?.types||[],fresh=types.filter(t=>!own[t]).length;
  const ownTotal=totals(team,data),oppTotal=Math.max(0,...competitors.map(t=>totals(t,data)));
  const oppCount=Math.max(0,...competitors.map(t=>t.length));
@@ -110,20 +110,25 @@ function singleGoalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highes
  if(goal!=="count"&&(!p||team.some(x=>!info(x,data))))return {bid:0,score:0,reason:"Pokémon-Daten fehlen"};
  if(goal==="bst"){
   score=p.total/450;
-  if(i===0)score*=Math.pow(p.total/450,.35);
+  if(i===0)score*=clamp(Math.pow(p.total/450,.18),.8,1.08);
   if(i===1||i===4)score*=.94+Math.min(1.2,market/Math.max(100,highestBid+100))*.12;
-  if(i===2||i===5)urgency+=clamp((oppTotal-ownTotal)/1800,0,.75)*progress;
-  if(i===3)score*=p.total>=580?1.12:.85+progress*.15;
-  if(i===6&&highestTeamId)urgency+=.35;
+  if(i===2||i===5)urgency+=clamp((oppTotal-ownTotal)/2200,0,.20)*progress;
+  if(i===3)score*=p.total>=580?1.05:.94+progress*.06;
+  if(i===6&&highestTeamId){const rivalTotal=totals(d.teams?.[highestTeamId]||[],data);if(rivalTotal>=oppTotal-100)urgency+=.08;}
   reason="BST "+p.total;
  }else if(goal==="lowBst"){
   const {min,max}=lowLimits(s),missing=Math.max(0,min-team.length),avg=team.length?ownTotal/team.length:Infinity;
-  reserve=Math.max(0,missing-1)*100;
+  reserve=Math.max(0,missing-1-obligations.length)*100;
   const need=missing/Math.max(1,expected);
   score=clamp((540-p.total)/260,0,1.65);
   if(team.length&&p.total>=avg&&missing===0)return {bid:0,score:0,reason:"Verschlechtert Durchschnitt"};
   if(missing>0){score=Math.max(score,clamp(need*(i===3?.95:i===5?.45:.7),0,1.3));urgency+=clamp(need-0.5,0,1);}
   if(i===0||i===5)score*=p.total<320?1.15:.8;
+  if(i===2){ // Patient, but never pass up excellent low-BST offers early. Forced blinds make waiting costly.
+   score*=p.total<=300?1.35:0.65+progress*.4;
+   if(s.forcedBlindEnabled!==false&&p.total<=260)urgency+=.35;
+  }
+  if(i===3&&p.total<=300)score*=1.3;
   if(i===6)score*=p.total<300?1.2:1;
   if(i===7&&competitors.some(t=>t.length>=min&&totals(t,data)/t.length<(ownTotal+p.total)/(team.length+1)))urgency+=.15;
   reason="Ø nach Kauf "+Math.round((ownTotal+p.total)/(team.length+1))+" · "+team.length+"/"+max;
@@ -159,9 +164,10 @@ function singleGoalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highes
  const phase=profile[1]*(1-progress)+progress*(i===7&&goal==="bst"||i===4&&goal==="count"?1.5:1.15);
  const unit=Math.min(budget/expected,market*1.35);
  // Competitive goals reward marginal progress rather than large jumps. Keep personalities, but moderate their premiums.
- const priceStyle=goal==="lowBst"?profile[0]:1+(profile[0]-1)*.35;
- const phaseStyle=goal==="lowBst"?phase:1+(phase-1)*.45;
+ const priceStyle=goal==="lowBst"?profile[0]:1+(profile[0]-1)*(goal==='bst'?.09:.35);
+ const phaseStyle=goal==="lowBst"?(i===2&&p.total<=300?Math.max(1.05,phase):phase):1+(phase-1)*(goal==='bst'?.22:.45);
  let cap=Math.min(budget-reserve,Math.max(100,unit*score*priceStyle*phaseStyle*urgency*skill));
+ if(goal==='bst'&&remaining>1)cap=Math.min(cap,unit*(p.total/450)*1.12);
  if(goal==="count")cap=Math.min(cap,unit*(1.10+progress*.25)*(1+(profile[0]-1)*.15));
  if(goal==="sameType"&&score>.1)cap=Math.min(budget,Math.max(cap,unit*(.9+progress*.9)));
  if(goal==="diverseTypes")cap=Math.min(cap,unit*(fresh===2?1.35:.8)*(1+progress*.35));
@@ -172,7 +178,7 @@ function singleGoalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highes
  const ownBlind=blind&&d.forcedBids?.[optionKeyOf(poke)]?.teamId===tid?Number(d.forcedBids[optionKeyOf(poke)].amount):0;
  const next=Math.max(highestBid+100,ownBlind);
  if(cap<next||(!blind&&rng()>clamp(profile[3]+progress*.15+(diff==="easy"?-.2:0),.1,1)))return {bid:0,score,cap,reason};
- const stepScale=goal==="lowBst"?.65:.35;
+ const stepScale=goal==="lowBst"?.55:goal==='bst'?.18:.35;
  const amount=blind?cap:Math.min(cap,highestBid+Math.max(100,Math.floor((cap-highestBid)*profile[2]*stepScale/100)*100));
  return {bid:amount,score,cap,reason};
 }
