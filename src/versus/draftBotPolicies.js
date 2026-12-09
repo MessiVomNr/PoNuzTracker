@@ -101,6 +101,40 @@ export function bstBotMayBuy(d,s,tid,poke,data){
  if(!team.length||goal==="lowBst"&&team.length<lowLimits(s).min)return true;
  const sum=totals(team,data);return goal==="lowBst"?p.total*team.length<sum:p.total*team.length>sum;
 }
+// Low BST is the actual goal. A separate quality ceiling prevents qualification
+// pressure, aggressive personalities or jump bids from making strong Pokémon expensive.
+function lowBstQuality(bst){
+ const points=[[180,1],[250,1],[300,.76],[350,.48],[400,.25],[450,.12],[500,.045],[550,.02],[800,.01]];
+ for(let i=1;i<points.length;i++){
+  const [x,y]=points[i],[a,b]=points[i-1];
+  if(bst<=x)return b+(y-b)*clamp((bst-a)/(x-a),0,1);
+ }
+ return .01;
+}
+function lowBstPressure(d,s,tid){
+ const min=lowLimits(s).min,missing=Math.max(0,min-(d.teams?.[tid]||[]).length);
+ const total=Math.max(1,Number(d.totalPokemon||s.totalPokemon||1));
+ const left=Math.max(1,total-Number(d.auctionCountDone||0));
+ const offers=left*(s.auctionMode==="blind_multi"?Math.max(1,Number(s.blindMultiCount||3)):1);
+ const demand=(d.teamIds||[]).reduce((sum,id)=>sum+Math.max(0,min-(d.teams?.[id]||[]).length),0);
+ const progress=clamp(1-left/total,0,1),scarcity=clamp(demand/offers,0,1);
+ return {missing,left,scarcity,pressure:missing?clamp((progress-.25)/.75,0,1)*scarcity:0};
+}
+export function lowBstBotOfferCap(d,s,tid,poke,data){
+ const max=lowBstBotBudgetCap(d,s,tid,optionKeyOf(poke));
+ if(goalOf(s)!=="lowBst")return max;
+ if(!bstBotMayBuy(d,s,tid,poke,data))return 0;
+ const {missing,left,pressure,scarcity}=lowBstPressure(d,s,tid);
+ const bst=info(poke,data).total,quality=lowBstQuality(bst);
+ const team=d.teams?.[tid]||[];
+ const gain=team.length?(totals(team,data)/team.length-bst)/(team.length+1):0;
+ // Cheap fillers can become more valuable when remaining offers are scarce.
+ // Qualified teams must also price the actual change of their average.
+ const fraction=missing?quality+(1-quality)*Math.max(pressure*.8,scarcity*.35):Math.min(quality,clamp(gain/100,0,1));
+ // The final available round is an explicit exception for the last missing slot.
+ if(missing===1&&left===1)return max;
+ return Math.min(max,Math.max(100,Math.floor(max*fraction/100)*100));
+}
 const bestType=m=>Math.max(0,...Object.values(m));
 const PROFILE=[
  // price multiplier, early preference, step fraction, patience
@@ -153,7 +187,7 @@ function singleGoalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highes
   const totalMissing=(d.teamIds||[]).reduce((sum,id)=>sum+Math.max(0,min-(d.teams?.[id]||[]).length),0);
   const scarcity=clamp(totalMissing/Math.max(1,remainingOffers),0,1.5);
   if(missing>0)urgency+=scarcity*.45;
-  score=clamp((540-p.total)/260,0,1.65);
+  score=lowBstQuality(p.total)*1.65;
   if(missing===0&&team.length)score*=clamp((avg-p.total)/65,.15,1.8);
   if(team.length&&p.total>=avg&&missing===0)return {bid:0,score:0,reason:"Verschlechtert Durchschnitt"};
   if(missing>0){score=Math.max(score,clamp(Math.max(need,scarcity)*(i===3?1.05:i===5?.75:.9),0,1.3));urgency+=clamp(need-0.5,0,1);}
@@ -211,9 +245,10 @@ function singleGoalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highes
   const missing=Math.max(0,lowLimits(s).min-team.length);
   // A scarce last required slot may use the remaining budget; never relax the
   // multi-slot ceiling just because the draft is nearing its end.
-  if(missing===1&&expected<=1.5)cap=budget;
-  if(missing>1&&expected<=1.5)cap=Math.max(cap,budget/missing);
-  cap=Math.min(cap,budget-reserve,lowBstBotBudgetCap(d,s,tid,optionKeyOf(poke)));
+  if(missing===1&&remaining===1)cap=budget;
+  if(missing>0&&expected<=1.5)cap=Math.max(cap,budget/Math.max(1,missing));
+  if(missing>0&&lowBstPressure(d,s,tid).scarcity>=.85)cap=Math.max(cap,Math.min(budget,500));
+  cap=Math.min(cap,budget-reserve,lowBstBotOfferCap(d,s,tid,poke,data));
  }
  if(goal!=="lowBst"&&remaining===1)cap=budget;
  cap=Math.floor(cap/100)*100;
