@@ -3878,7 +3878,7 @@ useEffect(() => {
   // key verhindert Spam bei gleichen states
   const sniperWindow=settings.botModelVersion===2?"scheduled":remainingSec<=2?"late":"early";
   const key = `${roomId}|${draft.auctionCountDone}|${getPokemonAuctionKey(draft.current)}|hb${hb}|ht${ht}|left${picksLeft}|hs${draft.hasStarted ? 1 : 0}|data${JSON.stringify(specialGoalData)}|${sniperWindow}|paused${!!timer?.paused}`;
-  if (lastBotReactKeyRef.current === key) return;
+  if (settings.botModelVersion!==2&&lastBotReactKeyRef.current === key) return;
   lastBotReactKeyRef.current = key;
 
   // Opening = noch kein Bid, timer läuft nicht (bei dir läuft er erst nach erstem Bid)
@@ -6893,7 +6893,7 @@ if (!showDraftedAsIs) {
     Bot: <b>{botInfo.diff}</b> — Taktik: <b>{botInfo.b1Text}</b>
     {botInfo.b2Text ? ` · Bietverhalten: ${botInfo.b2Text}` : ""}
     <div style={{marginTop:5,opacity:.85}}>{botDescription(bot.behavior1)}{bot.bidBehavior&&bot.bidBehavior!=="none"?" · "+bidStyleDescription(bot.bidBehavior):""}</div>
-    {bot.targetType&&<div>Zieltyp: {getTypeLabel(bot.targetType)}</div>}
+    {bot.targetType&&<div>Zieltyp: {getTypeLabel(bot.targetType)}</div>}{bot.bidBehavior==="rival"&&bot.rivalTeamId&&<div>Rivale: {teamTitle(bot.rivalTeamId)}</div>}
     <div style={{marginTop:5}}>Käufe: {team.length} · Ausgaben: {team.reduce((a,p)=>a+Number(p.price||0),0).toLocaleString("de-DE")}€ · Ø Kaufpreis: {team.length?Math.round(team.reduce((a,p)=>a+Number(p.price||0),0)/team.length).toLocaleString("de-DE"):"–"}€</div>
   </div>
 )}
