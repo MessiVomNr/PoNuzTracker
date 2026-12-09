@@ -1,3 +1,4 @@
+import {settleBlindRound} from "../versus/draftBlindSettlement";
 // src/versus/DuoVersusAuction.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {readAudioSettings,publishAudioSettings,subscribeAudioSettings} from "../utils/audioSettings";
@@ -130,17 +131,7 @@ function makeDraftTeamPokemon(poke, price) {
   };
 }
 
-function sortBlindBidsDesc(a, b) {
-  const amountDiff = Number(b?.amount || 0) - Number(a?.amount || 0);
-  if (amountDiff !== 0) return amountDiff;
 
-  // Tie-Break: früheres Gebot gewinnt.
-  const aTime = Number(a?.updatedAtMs || 0);
-  const bTime = Number(b?.updatedAtMs || 0);
-  if (aTime !== bTime) return aTime - bTime;
-
-  return String(a?.teamId || "").localeCompare(String(b?.teamId || ""));
-}
 
 
 /* =========================================================
@@ -4167,172 +4158,22 @@ if (opening) {
       return;
     }
 
-    const bidsObj = Object.fromEntries(Object.entries(d.blindBids||{}).filter(([tid,b])=>voluntaryAllowed(d,s,tid,b.optionKey,Number(b.amount))));
-    for(const f of Object.values(d.forcedBids||{})){const v=bidsObj[f.teamId];if(!v||v.optionKey!==f.optionKey||v.amount<f.amount)bidsObj["forced:"+f.optionKey]=f;else if(v.amount===f.amount)bidsObj[f.teamId]={...v,updatedAtMs:0,forced:true};}
-    const budgetsNow = d.budgets || {};
-    const optionKeys = options.map((p) => getPokemonAuctionKey(p)).filter(Boolean);
-    const singleOptionKey = optionKeys[0] || "";
-
-    const revealResults = [];
-    const winners = [];
-    const overbidLosersByTeam = new Map(); // teamId -> eigenes überbotenes Gebot + Ziel-Pokémon
-
-    for (const option of options) {
-      const optionKey = getPokemonAuctionKey(option);
-
-      const bidsForOption = Object.values(bidsObj)
-        .map((b) => {
-          const teamId = String(b?.teamId || "");
-          const amount = Number(b?.amount || 0);
-          const rawOptionKey = String(b?.optionKey || "");
-          const resolvedOptionKey = isMulti ? rawOptionKey : (rawOptionKey || singleOptionKey);
-          const budget = Number(budgetsNow?.[teamId] ?? 0);
-          return {
-            teamId,
-            optionKey: resolvedOptionKey,
-            amount,
-            updatedAtMs: Number(b?.updatedAtMs || 0),
-            forced:!!b.forced,
-            valid: !!teamId && amount >= 100 && amount <= budget && eligibleToBid(d,s,teamId),
-          };
-        })
-        .filter((b) => {
-          if (!b.teamId) return false;
-          if (b.optionKey !== optionKey) return false;
-          return b.amount >= 100;
-        })
-        .sort(sortBlindBidsDesc);
-
-      const validBids = bidsForOption.filter((b) => b.valid);
-      const top = validBids[0] || null;
-
-      if (top) {
-        winners.push({
-          teamId: top.teamId,
-          price: Number(top.amount || 0),
-          poke: option,
-          optionKey,
-        });
-
-        if (useLoserCompensation) {
-          for (const bid of validBids) {
-            if (bid.teamId && bid.teamId !== top.teamId && !bid.forced) {
-              overbidLosersByTeam.set(bid.teamId, {
-                teamId: bid.teamId,
-                price: Number(bid.amount || 0),
-                bidOptionKey: optionKey,
-                bidPoke: option,
-                updatedAtMs: Number(bid.updatedAtMs || 0),
-              });
-            }
-          }
-        }
-      }
-
-      revealResults.push({
-        optionKey,
-        poke: option,
-        winnerTeamId: top?.teamId || null,
-        winningAmount: top ? Number(top.amount || 0) : 0,
-        noBid: validBids.length === 0,
-        bids: bidsForOption.map((b) => ({
-          teamId: b.teamId,
-          amount: Number(b.amount || 0),
-          valid: !!b.valid,
-          won: !!top && b.teamId === top.teamId,
-        })),
-      });
+    const settled=settleBlindRound({draft:d,settings:s,options,optionKeyOf:getPokemonAuctionKey,eligibleToBid,voluntaryAllowed,teamCap,compensation:useLoserCompensation});
+    const {winners,compensations,skippedCompensations,results:revealResults}=settled;
+    const bannedSet=new Set((d.bannedDexIds||[]).map(Number).filter(Boolean));
+    for(const w of [...winners,...compensations]){
+      const line=await getEvolutionLineByDexId(w.poke.dexId);
+      const ids=(line||[]).map(x=>Number(x.dexId)).filter(Boolean);
+      for(const id of ids.length?ids:[Number(w.poke.dexId)])bannedSet.add(id);
     }
-
-    const prevBanned = Array.isArray(d.bannedDexIds) ? d.bannedDexIds : [];
-    const bannedSet = new Set(prevBanned.map((x) => Number(x)).filter(Boolean));
-
-    async function banEvolutionLineFor(poke) {
-      const evoLineHere = await getEvolutionLineByDexId(poke.dexId);
-      const evoDexIds = (evoLineHere || []).map((x) => Number(x.dexId)).filter(Boolean);
-      if (evoDexIds.length === 0) evoDexIds.push(Number(poke.dexId));
-      for (const id of evoDexIds) bannedSet.add(Number(id));
-    }
-
-    for (const w of winners) {
-      await banEvolutionLineFor(w.poke);
-    }
-
-    const pool = d.pool || [];
-    const nextSearchStartIdx = Number(d.poolIndex ?? 0) + 1;
-    const compensations = [];
-    const skippedCompensations = [];
-
-    if (useLoserCompensation && overbidLosersByTeam.size > 0) {
-      const alreadyWonTeams = new Set(winners.map((w) => w.teamId));
-      const winnerOptionKeys = new Set(winners.map((w) => w.optionKey));
-      const usedOptionKeysThisRound = new Set(winners.map((w) => w.optionKey));
-      const loserInfos = Array.from(overbidLosersByTeam.values())
-        .filter((info) => info?.teamId && !alreadyWonTeams.has(info.teamId))
-        // Höchste überbotene Gebote bekommen zuerst Ausgleich.
-        // Wenn nicht genug unterschiedliche Pokémon frei sind, gehen die niedrigsten Gebote leer aus.
-        .sort((a, b) => {
-          const amountDiff = Number(b.price || 0) - Number(a.price || 0);
-          if (amountDiff !== 0) return amountDiff;
-          return Number(a.updatedAtMs || 0) - Number(b.updatedAtMs || 0);
-        });
-
-      function pickRandomOption(list) {
-        const arr = Array.isArray(list) ? list.filter(Boolean) : [];
-        if (!arr.length) return null;
-        return arr[Math.floor(Math.random() * arr.length)] || null;
-      }
-
-      for (const loser of loserInfos) {
-        const teamId = loser.teamId;
-        const price = Number(loser.price || 0);
-        const budget = Number(budgetsNow?.[teamId] ?? 0);
-        if (price < 100 || budget < price || !eligibleToBid(d,s,teamId)) continue;
-
-        // Ausgleich kommt NUR aus derselben Blind-Multi-Auswahl.
-        // Keine Duplikate in derselben Runde: Was ein Gewinner oder ein anderer Ausgleich schon bekommen hat,
-        // darf kein zweites Team bekommen.
-        const availableOtherOptions = options.filter((p) => {
-          const key = getPokemonAuctionKey(p);
-          return key && key !== loser.bidOptionKey && !usedOptionKeysThisRound.has(key);
-        });
-
-        const compPoke = pickRandomOption(availableOtherOptions);
-
-        if (!compPoke) {
-          skippedCompensations.push({
-            teamId,
-            price,
-            sourceOptionKey: loser.bidOptionKey,
-            sourcePoke: loser.bidPoke || null,
-            reason: "Keine freie Alternative aus dieser Auswahl",
-          });
-          continue;
-        }
-
-        const compKey = getPokemonAuctionKey(compPoke);
-        usedOptionKeysThisRound.add(compKey);
-
-        const compensation = {
-          teamId,
-          price, // eigenes Gebot wird trotzdem bezahlt
-          poke: compPoke,
-          optionKey: `comp:${teamId}:${compKey}`,
-          sourceOptionKey: loser.bidOptionKey,
-          sourcePoke: loser.bidPoke || null,
-        };
-
-        compensations.push(compensation);
-        await banEvolutionLineFor(compPoke);
-      }
-    }
+    const pool=d.pool||[];
+    const nextSearchStartIdx=Number(d.poolIndex??0)+1;
 
     const awardedPokemon = [...winners, ...compensations];
     // Blind-Draft zählt nach Bietrunden, nicht nach Anzahl der vergebenen Pokémon.
     const nextAuctionCount = Number(d.auctionCountDone || 0) + 1;
     const totalPokemon = Number(d.totalPokemon ?? s.totalPokemon ?? 12);
-    const projectedBudgets={...budgetsNow},projectedTeams={...(d.teams||{})};
-    for(const w of awardedPokemon){projectedBudgets[w.teamId]-=w.price;projectedTeams[w.teamId]=[...(projectedTeams[w.teamId]||[]),w.poke];}
+    const projectedBudgets=settled.budgets,projectedTeams=settled.teams;
     const doneByCount = nextAuctionCount >= totalPokemon || !(d.teamIds||[]).some(tid=>eligibleToBid({budgets:projectedBudgets,teams:projectedTeams},s,tid));
 
     const startIdx = nextSearchStartIdx;
