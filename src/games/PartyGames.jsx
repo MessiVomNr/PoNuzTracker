@@ -1,5 +1,5 @@
-import {PlayerAvatar} from "../components/GlobalPlayerProfile";
-import {defaultPlayerName,getPlayerProfile} from "../utils/playerProfile";
+import {PlayerAvatar,PlayerName} from "../components/GlobalPlayerProfile";
+import {defaultPlayerName,getPlayerProfile,roomAvatar} from "../utils/playerProfile";
 import {friendlyError} from "../utils/friendlyError";
 import React,{useState,useEffect,useLayoutEffect,useRef} from "react";
 import {useNavigate} from "react-router-dom";
@@ -27,7 +27,7 @@ function MemoryFront({card,types,mode,won=false,shown=true}){
 function MemoryCollection({state,player,pokemonTypes}){
  const groups=Object.entries(state.owners||{}).filter(([,owner])=>owner===player);
  return <aside className={"memory-player-side player-"+player+(state.turn===player&&state.phase!=="finished"?" current":"")} aria-label={"Sammlung "+playerName(state,player)}>
- <div className="memory-side-heading"><strong style={{display:"flex",alignItems:"center",gap:6}}><PlayerAvatar avatar={state.playerAvatars?.[player]} name={playerName(state,player)} size={28}/>{playerName(state,player)}</strong><b>{state.scores[player]} Pkt.</b></div>
+ <div className="memory-side-heading"><strong style={{display:"flex",alignItems:"center",gap:6}}><PlayerAvatar avatar={state.playerAvatars?.[player]} name={playerName(state,player)} size={28}/><PlayerName avatar={state.playerAvatars?.[player]} name={playerName(state,player)}/></strong><b>{state.scores[player]} Pkt.</b></div>
  <div className="memory-side-groups" style={{"--won-count":Math.max(1,groups.length)}}>{groups.map(([group])=>{
  const cards=state.cards.filter(card=>String(card.group)===group).sort((a,b)=>a.part-b.part);
  const unique=cards.filter((card,i)=>cards.findIndex(c=>c.id===card.id)===i);
@@ -91,15 +91,15 @@ const player=online?state?.players?.indexOf(uid):state?.turn;
   setError("");setBusy(true);
   try{
    setSecret(null);setHidden([]);setPick(null);setLocalSecrets([]);setHandoff(false);setReveal(false);setQuestion("");
-   if(!online){setState({...build(),playerAvatars:{0:getPlayerProfile().avatar}});return;}
+   if(!online){setState({...build(),playerAvatars:{0:roomAvatar()}});return;}
    const user=await ensureAnonAuth();setUid(user.uid);
    const key=join?code.trim().toUpperCase():Array.from(crypto.getRandomValues(new Uint8Array(8)),x=>(x%32).toString(32)).join("").toUpperCase();
    if(!/^[A-Z0-9]{8}$/.test(key))throw Error("Bitte einen achtstelligen Raumcode eingeben.");
    const ref=doc(db,"partyGameRooms",key);
    await runTransaction(db,async tx=>{
     const snap=await tx.get(ref);
-    if(join){if(!snap.exists())throw Error("Raum nicht gefunden.");const data=snap.data();if(data.kind!==kind)throw Error("Falscher Spieltyp.");if(data.players.includes(user.uid))throw Error("Du bist bereits in diesem Raum. Nutze für Spieler 2 ein anderes Browserprofil.");if(data.players.length>=(data.playerCount||2))throw Error("Raum ist voll.");const update={players:[...data.players,user.uid],playerAvatars:{...(data.playerAvatars||{}),[data.players.length]:getPlayerProfile().avatar}};if(guess){const names=[...(data.playerNames||["Spieler 1","Spieler 2"])];names[data.players.length]=guessName(playerNames[0],data.players.length);update.playerNames=names;}else{const names=[...(data.playerNames||Array.from({length:data.playerCount||2},(_,i)=>"Spieler "+(i+1)))];names[data.players.length]=playerNames[0].trim()||"Spieler "+(data.players.length+1);update.playerNames=names;}tx.update(ref,update);}
-    else {if(snap.exists())throw Error("Code belegt. Erstelle einen neuen Raum.");tx.set(ref,{...build(),players:[user.uid],playerAvatars:{0:getPlayerProfile().avatar},createdAt:Date.now()});}
+    if(join){if(!snap.exists())throw Error("Raum nicht gefunden.");const data=snap.data();if(data.kind!==kind)throw Error("Falscher Spieltyp.");if(data.players.includes(user.uid))throw Error("Du bist bereits in diesem Raum. Nutze für Spieler 2 ein anderes Browserprofil.");if(data.players.length>=(data.playerCount||2))throw Error("Raum ist voll.");const update={players:[...data.players,user.uid],playerAvatars:{...(data.playerAvatars||{}),[data.players.length]:roomAvatar()}};if(guess){const names=[...(data.playerNames||["Spieler 1","Spieler 2"])];names[data.players.length]=guessName(playerNames[0],data.players.length);update.playerNames=names;}else{const names=[...(data.playerNames||Array.from({length:data.playerCount||2},(_,i)=>"Spieler "+(i+1)))];names[data.players.length]=playerNames[0].trim()||"Spieler "+(data.players.length+1);update.playerNames=names;}tx.update(ref,update);}
+    else {if(snap.exists())throw Error("Code belegt. Erstelle einen neuen Raum.");tx.set(ref,{...build(),players:[user.uid],playerAvatars:{0:roomAvatar()},createdAt:Date.now()});}
    });
    setRoom(key);
   }catch(e){setError(friendlyError(e));}finally{setBusy(false);}
@@ -215,7 +215,7 @@ const player=online?state?.players?.indexOf(uid):state?.turn;
  </div>}
  {room&&<div className="party-room compact-room party-room-copy"><span>Raumcode: <strong>{room}</strong> · {state?.players?.length||0}/{state?.playerCount||2} Spieler</span><button type="button" onClick={copyRoom}>{copied?"Kopiert ✓":"Code kopieren"}</button></div>}
  {state&&<>{inGuessLobby?<div className="party-setup guess-round-lobby">
- <h2>Lobby</h2><div className="guess-lobby-players">{[0,1].map(i=><div key={i}><strong style={{display:"flex",alignItems:"center",gap:6}}><PlayerAvatar avatar={state.playerAvatars?.[i]} name={playerName(state,i)} size={28}/>{playerName(state,i)}</strong><small>{online?(state.players?.[i]?"Verbunden":"Wartet auf Beitritt"):"Bereit"}</small></div>)}</div>
+ <h2>Lobby</h2><div className="guess-lobby-players">{[0,1].map(i=><div key={i}><strong style={{display:"flex",alignItems:"center",gap:6}}><PlayerAvatar avatar={state.playerAvatars?.[i]} name={playerName(state,i)} size={28}/><PlayerName avatar={state.playerAvatars?.[i]} name={playerName(state,i)}/></strong><small>{online?(state.players?.[i]?"Verbunden":"Wartet auf Beitritt"):"Bereit"}</small></div>)}</div>
  {isGuessHost?<><div className="party-setup-fields"><label>Pokémon<PartySelect label="Pokémon" value={count} onChange={setCount} options={[12,18,24,30,36,48].map(n=>({value:n,label:String(n)}))}/></label></div>
  {!online&&<div className="party-name-fields">{[0,1].map(i=><label key={i}>Spieler {i+1}<input maxLength={20} value={playerNames[i]} onChange={e=>setPlayerNames(n=>n.map((v,j)=>j===i?e.target.value:v))}/></label>)}</div>}
  <details className="party-gen-settings"><summary>Generationen · {gens.length===9?"Alle":gens.length?gens.join(", "):"Keine"}</summary><GenerationFilter generations={gens} onToggle={g=>setGens(a=>a.includes(g)?a.length===1?a:a.filter(x=>x!==g):[...a,g])} onOnly={g=>setGens([g])} onAll={()=>setGens(GENS)} requireOne/></details>
