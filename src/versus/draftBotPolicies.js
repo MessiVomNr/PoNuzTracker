@@ -45,6 +45,18 @@ export function voluntaryAllowed(d,s,tid,key,amount){
  const {min,max}=voluntaryBounds(d,s,tid,key);
  return Number.isFinite(amount)&&amount%100===0&&amount>=min&&amount<=max;
 }
+// Keep meaningful buying power for every still-required roster slot.
+// Only applies to voluntary bot purchases, not humans or compulsory blinds.
+export function lowBstBotBudgetCap(d,s,tid,key){
+ const bounds=voluntaryBounds(d,s,tid,key);
+ if(goalOf(s)!=="lowBst")return bounds.max;
+ const missing=Math.max(0,lowLimits(s).min-(d.teams?.[tid]||[]).length);
+ if(missing<=1)return bounds.max;
+ // Other forced bids may be outbid, so do not assume they fill the missing slots.
+ const budget=bounds.max;
+ const hardReserve=Math.max(0,missing-1)*100;
+ return Math.max(0,Math.floor(Math.min(budget-hardReserve,budget/missing*1.25)/100)*100);
+}
 export function behaviorPool(s,classic){
  const pool=GOAL_BOTS[goalOf(s)]||classic.filter(x=>x!=="none"&&x!=="zufall");
  return Array.isArray(s?.allowedBotBehaviors)?pool.filter(x=>s.allowedBotBehaviors.includes(x)):pool;
@@ -135,12 +147,16 @@ function singleGoalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highes
   reason=average?"Ø nach Kauf "+((ownTotal+p.total)/(team.length+1)).toFixed(1):"BST "+p.total;
  }else if(goal==="lowBst"){
   const {min,max}=lowLimits(s),missing=Math.max(0,min-team.length),avg=team.length?ownTotal/team.length:Infinity;
-  reserve=Math.max(0,missing-1-obligations.length)*100;
+  reserve=Math.max(0,missing-1)*100;
   const need=missing/Math.max(1,expected);
+  const remainingOffers=remaining*(blind&&s.auctionMode==="blind_multi"?Math.max(1,Number(s.blindMultiCount||3)):1);
+  const totalMissing=(d.teamIds||[]).reduce((sum,id)=>sum+Math.max(0,min-(d.teams?.[id]||[]).length),0);
+  const scarcity=clamp(totalMissing/Math.max(1,remainingOffers),0,1.5);
+  if(missing>0)urgency+=scarcity*.45;
   score=clamp((540-p.total)/260,0,1.65);
   if(missing===0&&team.length)score*=clamp((avg-p.total)/65,.15,1.8);
   if(team.length&&p.total>=avg&&missing===0)return {bid:0,score:0,reason:"Verschlechtert Durchschnitt"};
-  if(missing>0){score=Math.max(score,clamp(need*(i===3?.95:i===5?.45:.7),0,1.3));urgency+=clamp(need-0.5,0,1);}
+  if(missing>0){score=Math.max(score,clamp(Math.max(need,scarcity)*(i===3?1.05:i===5?.75:.9),0,1.3));urgency+=clamp(need-0.5,0,1);}
   if(i===0||i===5)score*=p.total<320?1.15:.8;
   if(i===2){ // Patient, but never pass up excellent low-BST offers early. Forced blinds make waiting costly.
    score*=p.total<=300?1.35:0.65+progress*.4;
@@ -191,8 +207,14 @@ function singleGoalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highes
  if(goal==="count")cap=Math.min(cap,unit*(1.10+progress*.25)*(1+(profile[0]-1)*.15));
  if(goal==="sameType"&&score>.1)cap=Math.min(budget,Math.max(cap,unit*(.9+progress*.9)));
  if(goal==="diverseTypes")cap=Math.min(cap,unit*(fresh===2?1.28:.78)*(1+progress*.35));
- if(goal==="lowBst"&&team.length<lowLimits(s).min&&expected<=1.5)cap=budget-reserve;
- if(goal==="lowBst")cap=Math.min(cap,budget-reserve);
+ if(goal==="lowBst"){
+  const missing=Math.max(0,lowLimits(s).min-team.length);
+  // A scarce last required slot may use the remaining budget; never relax the
+  // multi-slot ceiling just because the draft is nearing its end.
+  if(missing===1&&expected<=1.5)cap=budget;
+  if(missing>1&&expected<=1.5)cap=Math.max(cap,budget/missing);
+  cap=Math.min(cap,budget-reserve,lowBstBotBudgetCap(d,s,tid,optionKeyOf(poke)));
+ }
  if(goal!=="lowBst"&&remaining===1)cap=budget;
  cap=Math.floor(cap/100)*100;
  const ownBlind=blind&&d.forcedBids?.[optionKeyOf(poke)]?.teamId===tid?Number(d.forcedBids[optionKeyOf(poke)].amount):0;
