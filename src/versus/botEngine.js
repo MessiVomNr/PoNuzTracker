@@ -201,7 +201,8 @@ export function buildBots({ botConfigs = [], startTeamIndex = 0 }) {
       name: String(cfg.name || `Bot #${i + 1}`),
       difficulty: diff,
       behavior1: b1,
-      behavior2: b2,
+      behavior2: cfg.bidBehavior!==undefined?"none":b2,
+      ...(cfg.bidBehavior!==undefined?{bidBehavior:cfg.bidBehavior}:{}),
       reserveBias: typeof cfg.reserveBias === "number" ? cfg.reserveBias : Math.random(),
       seedBase: cfg.seedBase,
     });
@@ -475,6 +476,7 @@ export function decideBotBid({
   totalRounds = picksLeft,
   myTeamSize = 0,
   blind = false,
+  returnCap = false,
   rng = Math.random,
 }) {
   if (!bot) return null;
@@ -485,8 +487,8 @@ export function decideBotBid({
   if (budget < hb + minBidIncrement) return null;
 
   const diff = bot.difficulty || "normal";
-  const b1 = bot.behavior1 || "none";
-  const b2 = bot.behavior2 || "none";
+  const b1 = bot.bidBehavior!==undefined&&["sniper","pingpong","mitlaeufer","nachahmer"].includes(bot.behavior1)?"none":bot.behavior1||"none";
+  const b2 = bot.bidBehavior!==undefined?"none":bot.behavior2||"none";
   if(Number(picksLeft)<=1)return Math.floor(budget/100)*100;
 
   // ✅ Bot-Bietfrequenz (Punkt 10)
@@ -666,7 +668,7 @@ export function decideBotBid({
   }
 
   if(maxPay<hb+minBidIncrement)return null;
-  if(blind)return Math.floor(maxPay/100)*100;
+  if(blind||returnCap)return Math.floor(maxPay/100)*100;
   const room = Math.max(0, maxPay - hb);
 
   const small = [100, 200, 300];
