@@ -1,8 +1,8 @@
 # Bot-Lexikon – Taktiken & Bietverhalten
 
-Taktik: Interesse, Budget und Preisgrenze. Bietverhalten: Zeitpunkt und Gebotsschritt innerhalb der taktischen Grenzen. Beide können unabhängig ausgewählt werden. Zufall wählt aus dem erlaubten Pool; Keine bedeutet Grundstrategie bzw. normale Gebotsausführung.
+Taktik: Interesse, Budget und Preisgrenze. Bietzeitpunkt: wann geboten wird. Gebotsschritte: um wie viel erhöht wird. Alle drei Slots können unabhängig gewählt werden. Zufall wählt aus dem erlaubten Pool; Keine bedeutet Grundstrategie bzw. normale Gebotsausführung.
 
-Die folgenden 67 Taktiken und 20 Bietverhalten entsprechen den zentralen Beschreibungen der Webseite. Interne IDs und tatsächliche Botnamen bleiben unverändert.
+Die folgenden 67 Taktiken, 15 Bietzeitpunkte und 8 Gebotsschritt-Strategien entsprechen den zentralen Beschreibungen der Webseite. Interne IDs und tatsächliche Botnamen bleiben unverändert.
 
 ## Klassischer Draft
 
@@ -101,31 +101,42 @@ Die folgenden 67 Taktiken und 20 Bietverhalten entsprechen den zentralen Beschre
 | Typenplaner | Priorisiert schwer ersetzbare, noch fehlende Typen. |
 | Vielfaltssprinter | Versucht früh viele verschiedene Typen zu sammeln. |
 
-## Globale Bietverhalten
 
-| Bietverhalten | Beschreibung |
+## Aktualisierung: getrennte Bietzeitpunkte und Gebotsschritte
+
+Die bisherige gemeinsame Bietverhalten-Auswahl wird durch zwei unabhängige Slots ersetzt. Taktik bleibt unverändert. Jeder Slot besitzt einen eigenen Zufallspool und eine eigene Duplikatoption. Sammelpresets 1×/2×/3× Zufall sowie Keine. Alte kombinierte Stile werden migriert: Schattenspieler → späte Reaktion + Minimalist, Ruhepol → gleichmäßige Reaktion + moderater Schritt. Alte reine Timing- oder Schrittstile behalten ihre jeweilige Eigenschaft, der andere Slot nutzt Standard. Zufall wird auf beide Slots verteilt. Die Schnellsimulation nutzt dieselbe Ausführung. In Blind-Auktionen gibt es keine Gebotsschritte, der taktische Gebotsbetrag bleibt unverändert.
+
+### Bietzeitpunkt
+
+| Auswahl | Beschreibung |
 |---|---|
 | Blitzbieter | Reagiert sofort auf taktisch geeignete Angebote. |
 | Sniper | Bietet kurz vor Ablauf des Timers. |
 | Geduldiger | Wartet einen großen Teil der Gebotszeit ab. |
 | Pingpong | Antwortet besonders schnell auf Gegengebote. |
 | Zögerer | Reagiert mit wechselnder Verzögerung. |
-| Minimalist | Erhöht immer um 100 €. |
-| Sprungbieter | Erhöht um 200–500 €, sofern erlaubt. |
-| Deckelbieter | Nutzt einen großen Teil der erlaubten Preisgrenze. |
-| Stufensteigerer | Erhöht seine Schritte bei längerem Bietduell. |
-| Präzisionsbieter | Passt den Schritt an die verbleibende Preisspanne an. |
 | Rivale | Reagiert schneller gegen seinen festen Rivalen. |
 | Revanche | Reagiert schneller gegen den letzten Gegner, der ihn öffentlich überboten hat. |
 | Spitzenjäger | Reagiert schneller gegen das führende Team. |
 | Duellierer | Antwortet schnell bei wiederholten Gegengeboten. |
 | Mitläufer | Wartet bei der Eröffnung länger. |
 | Eröffner | Bietet besonders früh bei noch offenen Angeboten. |
-| Schattenspieler | Späte, kleine Gebotsschritte. |
-| Rhythmuswechsler | Wechselt den Stil je Auktion. |
-| Zufallschaot | Wählt zufällig einen zulässigen Bietstil. |
-| Ruhepol | Gleichmäßige Reaktion und moderate Schritte. |
+| Schattenspieler | Wartet bevorzugt bis in die späte Phase der Auktion. |
+| Rhythmuswechsler | Wechselt den Reaktionszeitpunkt je Auktion. |
+| Zeit-Chaot | Wählt zufällig eine Reaktionsweise. |
+| Ruhepol | Reagiert mit gleichmäßiger Verzögerung. |
 
-Pflichtblinds sind unabhängig von der Taktik. Bei verdeckten Geboten bleibt die Gebotshöhe taktisch bestimmt. Rivalen kennen keine fremden Geheimgebote. Bei Durchschnittszielen dürfen freiwillige Käufe den Durchschnitt nach Erreichen der Mindestanzahl nicht verschlechtern. Vier frühere Timing-Taktiken bleiben als neutrale Kompatibilitätseinträge erhalten.
+### Gebotsschritte
 
-Auf der Website über den Button Bot-Lexikon auf der Versus-Startseite und im Draft erreichbar. Musik-Auswahl verwendet nun eigene Dropdowns für Generationen 1–7 (vorhandene Audiodateien) und den Draft-Musikmodus.
+| Auswahl | Beschreibung |
+|---|---|
+| Minimalist | Erhöht immer um 100 €. |
+| Sprungbieter | Erhöht um 200–500 €, sofern erlaubt. |
+| Deckelbieter | Nutzt einen großen Teil der erlaubten Preisgrenze. |
+| Stufensteigerer | Erhöht seine Schritte bei längerem Bietduell. |
+| Präzisionsbieter | Passt den Schritt an die verbleibende Preisspanne an. |
+| Moderater Bieter | Erhöht um 200 €, sofern die Preisgrenze es erlaubt. |
+| Schrittwechsler | Wechselt zwischen kleinen und größeren Gebotsschritten je Auktion. |
+| Schritt-Chaot | Wählt zufällig eine erlaubte Schrittstrategie. |
+
+Testbefehl: `node scripts/test-draft-bots.cjs --styles`. Direkter Logiklauf: 120.600 Kombinationen, 42 vollständige synthetische Drafts, 182.444 erfolgreiche Prüfbedingungen. Kein abschließender Browser-/Multiplayer-Test.
