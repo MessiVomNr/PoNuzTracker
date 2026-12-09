@@ -1,3 +1,4 @@
+import DraftBotGuide from "../versus/DraftBotGuide";
 // src/pages/ControlsDraft.jsx
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -50,7 +51,7 @@ export default function ControlsDraft() {
   const [hk, setHk] = useState(() => loadHotkeys());
 useEffect(() => {
   function onEsc(e) {
-    if (e.key !== "Escape") return;
+    if (e.key !== "Escape"||e.defaultPrevented) return;
     nav(-1);
   }
 
@@ -72,7 +73,7 @@ useEffect(() => {
               Hotkeys gelten nur, wenn du nicht in einem Textfeld bist.
             </div>
           </div>
-          <button style={btn} onClick={() => nav(-1)}>Zurück</button>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><DraftBotGuide buttonStyle={btn}/><button style={btn} onClick={() => nav(-1)}>Zurück</button></div>
         </div>
 
         <div style={section}>
