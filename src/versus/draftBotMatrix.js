@@ -21,7 +21,7 @@ export function runDraftMatrix(P,G,S,fixture,{iterations=10,seed=20261209,scenar
  let state=seed>>>0,assertions=0,drafts=0;
  const rng=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
  const assert=(ok,msg)=>{assertions++;if(!ok)throw Error(msg);};
- const {GOAL_BOTS,goalBotPlan,forcedBlinds,voluntaryAllowed,eligibleToBid,teamCap,optionKeyOf}=P;
+ const {GOAL_BOTS,goalBotPlan,forcedBlinds,voluntaryAllowed,eligibleToBid,teamCap,optionKeyOf,preferredBotType}=P;
  const selected=SCENARIOS.filter(s=>scenario==="all"||s.name===scenario);
  const goals=Object.entries(GOAL_BOTS).filter(([g])=>goal==="all"||g===goal);
  if(!selected.length||!goals.length)throw Error("Unknown scenario or goal");
@@ -42,7 +42,8 @@ export function runDraftMatrix(P,G,S,fixture,{iterations=10,seed=20261209,scenar
     const ids=Array.from({length:sc.teams},(_,i)=>"team"+i);
     const order=mix(pool,rng);
     const bots=ids.map((teamId,i)=>({teamId,behavior1:order[i%8],behavior2:sc.combine?order[(i+1)%8]:"none",difficulty:sc.difficulty}));
-    const settings={winGoals:[g],lowBstMin:Math.min(4,Math.max(1,Math.floor(sc.rounds*(sc.options||1)/sc.teams))),lowBstMax:6,auctionMode:sc.mode,blindMultiCount:sc.options||3,forcedBlindAmount:sc.blind};
+    for(const bot of bots)bot.targetType=preferredBotType(bot,typeFrequency,rng);
+    const settings={winGoals:[g],lowBstMin:Math.min(4,Math.max(1,Math.floor(sc.rounds*(sc.options||1)/sc.teams))),lowBstMax:6,auctionMode:sc.mode,blindMultiCount:sc.options||3,forcedBlindAmount:sc.blind,forcedBlindEnabled:!!sc.blind};
     const d={teamIds:ids,teams:Object.fromEntries(ids.map(id=>[id,[]])),budgets:Object.fromEntries(ids.map(id=>[id,sc.budget])),totalPokemon:sc.rounds,auctionCountDone:0,typeFrequency};
     const shuffled=mix(pokemon,rng),banned=new Set();let idx=0,cursor=Math.floor(rng()*ids.length);
     for(let n=0;n<sc.rounds&&ids.some(id=>eligibleToBid(d,settings,id));n++){
