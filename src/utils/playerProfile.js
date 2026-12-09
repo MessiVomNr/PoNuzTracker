@@ -1,19 +1,12 @@
 const KEY="pnt_player_profile_v1";
 export const AVATAR_IDS=Array.from({length:1025},(_,i)=>i+1);
-export const BALLS=[
- ["poke-ball","Pokéball"],["great-ball","Superball"],["ultra-ball","Hyperball"],["master-ball","Meisterball"],
- ["premier-ball","Premierball"],["luxury-ball","Luxusball"],["dive-ball","Tauchball"],["dusk-ball","Finsterball"],
- ["quick-ball","Flottball"],["heal-ball","Heilball"],["timer-ball","Timerball"],["repeat-ball","Wiederball"],
- ["nest-ball","Nestball"],["net-ball","Netzball"],["friend-ball","Freundesball"],["love-ball","Sympaball"],
- ["moon-ball","Mondball"],["heavy-ball","Schwerball"],["level-ball","Levelball"],["lure-ball","Köderball"],
- ["fast-ball","Turboball"],["dream-ball","Traumball"],["beast-ball","Ultraball"],["safari-ball","Safariball"],["sport-ball","Turnierball"]
-];
 export const BACKGROUNDS=[["slate","Nachtblau","#23364c"],["sky","Himmel","linear-gradient(145deg,#193c73,#65c8f2)"],["forest","Wald","linear-gradient(145deg,#12452f,#73bf78)"],["fire","Feuer","linear-gradient(145deg,#922f27,#f5ab44)"],["violet","Mystisch","linear-gradient(145deg,#35226a,#b18af3)"],["rose","Rosa","linear-gradient(145deg,#742b65,#fca6ba)"],["gold","Gold","linear-gradient(145deg,#8c601c,#f7d875)"],["ocean","Ozean","linear-gradient(145deg,#103e56,#49c8c0)"],["mono","Silber","linear-gradient(145deg,#3b4757,#bec8d2)"],["black","Schwarz","#131b28"]];
 export const NAME_COLORS=["#ffffff","#b8d7ff","#7ee7a4","#ffe082","#ffad91","#f2abf0","#c7b5ff","#78e4ee","#ff8c9a","#d6dbe4"];
+export const NAME_GRADIENTS=[["Ozean","#72ddff","#4778ff"],["Feuer","#fff09c","#ff6151"],["Gold","#fff2b0","#dca63e"],["Aurora","#7bfbc5","#b08bff"],["Eis","#ffffff","#7ccfff"],["Neon","#ff7ae2","#7c92ff"]];
 const HEX=/^#[0-9a-f]{6}$/i;
 export const validColor=(value,fallback="#ffffff")=>typeof value==="string"&&HEX.test(value)?value.toLowerCase():fallback;
 // Strictly allowlisted scenes and validated two-color gradients.
-export const SCENES=[["scene:forest","Wald"],["scene:ocean","Meer"],["scene:grass","Graswiese"],["scene:mountain","Berge"],["scene:night","Sternenhimmel"],["scene:desert","Wüste"]];
+export const SCENES=[["scene:forest","Wald"],["scene:ocean","Meer"],["scene:grass","Graswiese"],["scene:mountain","Berge"],["scene:night","Sternenhimmel"],["scene:desert","Wüste"],["scene:beach","Strand"],["scene:sunset","Sonnenuntergang"],["scene:space","Weltall"],["scene:junk","Schrottplatz"],["scene:snow","Eis & Schnee"],["scene:lava","Vulkan"],["scene:underwater","Unterwasser"],["scene:neon","Neonstadt"],["scene:storm","Gewitter"],["scene:crystal","Kristallhöhle"],["scene:ruins","Ruinen"],["scene:swamp","Sumpf"]];
 const svgUri=svg=>'data:image/svg+xml,'+encodeURIComponent(svg);
 const sceneArt={
  "scene:forest":'<rect width="100" height="100" fill="#9dd9ae"/><circle cx="78" cy="22" r="13" fill="#f3e7ae"/><path d="M0 53Q25 37 50 54T100 50V100H0Z" fill="#54976b"/>'+[8,30,70,91].map((x,i)=>'<path d="M'+x+' 10l-18 58h13v23h10V68h13Z" fill="'+(i%2?"#246044":"#337b51")+'"/>').join("")+'<path d="M0 84Q50 65 100 85V100H0Z" fill="#6ab778"/>',
@@ -21,7 +14,19 @@ const sceneArt={
  "scene:grass":'<rect width="100" height="100" fill="#a5dafa"/><circle cx="78" cy="21" r="15" fill="#ffe5a0"/><path d="M0 60Q28 25 65 61Q80 48 100 57V100H0Z" fill="#70ac55"/><path d="M0 75Q45 57 100 75V100H0Z" fill="#91ca5b"/>'+[8,23,39,66,85].map((x,i)=>'<path d="M'+x+' 93l-3-10m3 10l5-12" stroke="#387f39" stroke-width="2"/><circle cx="'+(x+5)+'" cy="'+(80+i%3*5)+'" r="2" fill="#fff2b0"/>').join(""),
  "scene:mountain":'<rect width="100" height="100" fill="#8cbedb"/><path d="M-15 80L30 12 70 80 82 35 115 80Z" fill="#5b7896"/><path d="M15 35L30 12 47 39 30 33Z M73 49L82 35 93 51 82 47Z" fill="#eaf4fb"/><path d="M0 80Q45 66 100 80V100H0Z" fill="#527e68"/>',
  "scene:night":'<rect width="100" height="100" fill="#161c49"/><circle cx="76" cy="25" r="16" fill="#f6e5bb"/><circle cx="84" cy="19" r="15" fill="#161c49"/>'+[ [13,20],[45,11],[35,43],[85,55],[8,60],[58,57]].map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="1.7" fill="#fff"/>').join("")+'<path d="M0 90Q22 57 50 85Q80 58 100 87V100H0Z" fill="#292e60"/>',
- "scene:desert":'<rect width="100" height="100" fill="#ffd7a0"/><circle cx="78" cy="24" r="15" fill="#f6a14e"/><path d="M0 70Q25 35 60 70T120 70V100H0Z" fill="#d99d57"/><path d="M0 90Q42 55 100 83V100H0Z" fill="#edbc75"/>'
+ "scene:desert":'<rect width="100" height="100" fill="#ffd7a0"/><circle cx="78" cy="24" r="15" fill="#f6a14e"/><path d="M0 70Q25 35 60 70T120 70V100H0Z" fill="#d99d57"/><path d="M0 90Q42 55 100 83V100H0Z" fill="#edbc75"/>',
+"scene:beach":"<defs><linearGradient id=\"sky\" x2=\"0\" y2=\"1\"><stop stop-color=\"#77d6e8\"/><stop offset=\"1\" stop-color=\"#eaf4c5\"/></linearGradient></defs><rect width=\"100\" height=\"100\" fill=\"url(#sky)\"/><path d=\"M0 43Q38 35 100 48V100H0Z\" fill=\"#148ba5\"/><path d=\"M0 77Q35 47 100 75V100H0Z\" fill=\"#fff1bc\"/><path d=\"M0 84Q35 56 100 83V100H0Z\" fill=\"#eac88a\"/><path d=\"M78 80Q68 48 81 30\" stroke=\"#765039\" stroke-width=\"5\" fill=\"none\"/><path d=\"M81 30Q54 16 48 40Q65 26 81 30Q100 8 100 40Q90 26 81 30Q69 11 61 19\" fill=\"#26764d\"/>",
+"scene:sunset":"<defs><linearGradient id=\"sky\" x2=\"0\" y2=\"1\"><stop stop-color=\"#47326c\"/><stop offset=\"1\" stop-color=\"#ff9c6e\"/></linearGradient></defs><rect width=\"100\" height=\"100\" fill=\"url(#sky)\"/><circle cx=\"50\" cy=\"51\" r=\"24\" fill=\"#ffd394\"/><path d=\"M0 65Q30 42 57 70T100 62V100H0Z\" fill=\"#683d70\"/><path d=\"M0 83Q34 61 70 84T100 80V100H0Z\" fill=\"#302b53\"/>",
+"scene:space":"<defs><linearGradient id=\"sky\" x2=\"0\" y2=\"1\"><stop stop-color=\"#090c28\"/><stop offset=\"1\" stop-color=\"#412961\"/></linearGradient></defs><rect width=\"100\" height=\"100\" fill=\"url(#sky)\"/><circle cx=\"73\" cy=\"30\" r=\"21\" fill=\"#a38ee9\"/><ellipse cx=\"73\" cy=\"30\" rx=\"33\" ry=\"7\" transform=\"rotate(-25 73 30)\" fill=\"none\" stroke=\"#e6c6ff\" stroke-width=\"3\"/><circle cx=\"16\" cy=\"78\" r=\"10\" fill=\"#647fc6\"/><circle cx=\"9\" cy=\"7\" r=\"1.5\" fill=\"#fff\" opacity=\".8\"/><circle cx=\"46\" cy=\"30\" r=\"0.7\" fill=\"#fff\" opacity=\".8\"/><circle cx=\"83\" cy=\"53\" r=\"0.7\" fill=\"#fff\" opacity=\".8\"/><circle cx=\"20\" cy=\"76\" r=\"1.5\" fill=\"#fff\" opacity=\".8\"/><circle cx=\"57\" cy=\"99\" r=\"0.7\" fill=\"#fff\" opacity=\".8\"/><circle cx=\"94\" cy=\"22\" r=\"0.7\" fill=\"#fff\" opacity=\".8\"/><circle cx=\"31\" cy=\"45\" r=\"1.5\" fill=\"#fff\" opacity=\".8\"/><circle cx=\"68\" cy=\"68\" r=\"0.7\" fill=\"#fff\" opacity=\".8\"/><circle cx=\"5\" cy=\"91\" r=\"0.7\" fill=\"#fff\" opacity=\".8\"/><circle cx=\"42\" cy=\"14\" r=\"1.5\" fill=\"#fff\" opacity=\".8\"/><circle cx=\"79\" cy=\"37\" r=\"0.7\" fill=\"#fff\" opacity=\".8\"/><circle cx=\"16\" cy=\"60\" r=\"0.7\" fill=\"#fff\" opacity=\".8\"/><circle cx=\"53\" cy=\"83\" r=\"1.5\" fill=\"#fff\" opacity=\".8\"/><circle cx=\"90\" cy=\"6\" r=\"0.7\" fill=\"#fff\" opacity=\".8\"/><circle cx=\"27\" cy=\"29\" r=\"0.7\" fill=\"#fff\" opacity=\".8\"/><circle cx=\"64\" cy=\"52\" r=\"1.5\" fill=\"#fff\" opacity=\".8\"/><circle cx=\"1\" cy=\"75\" r=\"0.7\" fill=\"#fff\" opacity=\".8\"/><circle cx=\"38\" cy=\"98\" r=\"0.7\" fill=\"#fff\" opacity=\".8\"/><circle cx=\"75\" cy=\"21\" r=\"1.5\" fill=\"#fff\" opacity=\".8\"/><circle cx=\"12\" cy=\"44\" r=\"0.7\" fill=\"#fff\" opacity=\".8\"/><circle cx=\"49\" cy=\"67\" r=\"0.7\" fill=\"#fff\" opacity=\".8\"/><circle cx=\"86\" cy=\"90\" r=\"1.5\" fill=\"#fff\" opacity=\".8\"/>",
+"scene:junk":"<defs><linearGradient id=\"sky\" x2=\"0\" y2=\"1\"><stop stop-color=\"#64757d\"/><stop offset=\"1\" stop-color=\"#b6ac8a\"/></linearGradient></defs><rect width=\"100\" height=\"100\" fill=\"url(#sky)\"/><path d=\"M0 70L15 48 29 66 40 41 59 64 79 43 100 65V100H0Z\" fill=\"#474951\"/><g stroke=\"#272d34\" stroke-width=\"3\"><rect x=\"5\" y=\"71\" width=\"31\" height=\"19\" rx=\"3\" fill=\"#a55e42\" transform=\"rotate(-12 20 80)\"/><circle cx=\"65\" cy=\"79\" r=\"15\" fill=\"#262b31\"/><circle cx=\"65\" cy=\"79\" r=\"6\" fill=\"#9ca2a1\"/><path d=\"M36 99L48 60 56 99Z\" fill=\"#8a999b\"/><rect x=\"78\" y=\"54\" width=\"15\" height=\"36\" rx=\"3\" fill=\"#769966\"/></g>",
+"scene:snow":"<defs><linearGradient id=\"sky\" x2=\"0\" y2=\"1\"><stop stop-color=\"#567aab\"/><stop offset=\"1\" stop-color=\"#d6f5ff\"/></linearGradient></defs><rect width=\"100\" height=\"100\" fill=\"url(#sky)\"/><path d=\"M0 75L30 15 65 75 82 32 110 75Z\" fill=\"#759cba\"/><path d=\"M19 38L30 15 44 41 31 34Z M72 49L82 32 95 52 82 45Z\" fill=\"#fff\"/><path d=\"M0 78Q45 57 100 78V100H0Z\" fill=\"#e8faff\"/>",
+"scene:lava":"<defs><linearGradient id=\"sky\" x2=\"0\" y2=\"1\"><stop stop-color=\"#321d35\"/><stop offset=\"1\" stop-color=\"#e85737\"/></linearGradient></defs><rect width=\"100\" height=\"100\" fill=\"url(#sky)\"/><path d=\"M0 85L37 28H60L100 85V100H0Z\" fill=\"#392f3d\"/><path d=\"M37 28L44 45 39 61 56 73 47 100H65L70 68 51 55 60 28Z\" fill=\"#ff9b37\"/><path d=\"M38 20Q25 12 36 4M53 20Q68 10 54 0\" fill=\"none\" stroke=\"#bfa9a9\" stroke-width=\"7\" opacity=\".55\"/>",
+"scene:underwater":"<defs><linearGradient id=\"sky\" x2=\"0\" y2=\"1\"><stop stop-color=\"#126c88\"/><stop offset=\"1\" stop-color=\"#11244f\"/></linearGradient></defs><rect width=\"100\" height=\"100\" fill=\"url(#sky)\"/><path d=\"M15 0L42 100H66L35 0Z M62 0L74 100H95L80 0Z\" fill=\"#8ce5e7\" opacity=\".17\"/><path d=\"M0 89Q50 73 100 88V100H0Z\" fill=\"#286d72\"/><g fill=\"none\" stroke=\"#56bb9c\" stroke-width=\"4\"><path d=\"M10 100Q0 77 17 61M19 100Q35 78 24 68M83 100Q72 74 87 55\"/></g><g fill=\"none\" stroke=\"#b4eaf5\"><circle cx=\"23\" cy=\"35\" r=\"5\"/><circle cx=\"79\" cy=\"20\" r=\"3\"/><circle cx=\"85\" cy=\"43\" r=\"6\"/></g>",
+"scene:neon":"<defs><linearGradient id=\"sky\" x2=\"0\" y2=\"1\"><stop stop-color=\"#181b42\"/><stop offset=\"1\" stop-color=\"#72295e\"/></linearGradient></defs><rect width=\"100\" height=\"100\" fill=\"url(#sky)\"/><g fill=\"#232b48\" stroke=\"#6878b3\"><path d=\"M0 100V45H18V100M20 100V30H41V100M45 100V54H62V100M65 100V17H84V100M87 100V40H100V100\"/></g><g fill=\"#f2a0ef\"><rect x=\"4\" y=\"58\" width=\"3\" height=\"5\"/><rect x=\"21\" y=\"69\" width=\"3\" height=\"5\"/><rect x=\"38\" y=\"80\" width=\"3\" height=\"5\"/><rect x=\"55\" y=\"91\" width=\"3\" height=\"5\"/><rect x=\"72\" y=\"68\" width=\"3\" height=\"5\"/><rect x=\"89\" y=\"79\" width=\"3\" height=\"5\"/><rect x=\"16\" y=\"90\" width=\"3\" height=\"5\"/><rect x=\"33\" y=\"67\" width=\"3\" height=\"5\"/><rect x=\"50\" y=\"78\" width=\"3\" height=\"5\"/><rect x=\"67\" y=\"89\" width=\"3\" height=\"5\"/><rect x=\"84\" y=\"66\" width=\"3\" height=\"5\"/><rect x=\"11\" y=\"77\" width=\"3\" height=\"5\"/><rect x=\"28\" y=\"88\" width=\"3\" height=\"5\"/><rect x=\"45\" y=\"65\" width=\"3\" height=\"5\"/><rect x=\"62\" y=\"76\" width=\"3\" height=\"5\"/><rect x=\"79\" y=\"87\" width=\"3\" height=\"5\"/><rect x=\"6\" y=\"64\" width=\"3\" height=\"5\"/><rect x=\"23\" y=\"75\" width=\"3\" height=\"5\"/><rect x=\"40\" y=\"86\" width=\"3\" height=\"5\"/><rect x=\"57\" y=\"63\" width=\"3\" height=\"5\"/></g><path d=\"M0 96H100\" stroke=\"#66e5f7\" stroke-width=\"3\"/>",
+"scene:storm":"<defs><linearGradient id=\"sky\" x2=\"0\" y2=\"1\"><stop stop-color=\"#293247\"/><stop offset=\"1\" stop-color=\"#75829b\"/></linearGradient></defs><rect width=\"100\" height=\"100\" fill=\"url(#sky)\"/><g fill=\"#3c465d\"><ellipse cx=\"17\" cy=\"25\" rx=\"30\" ry=\"16\"/><ellipse cx=\"51\" cy=\"19\" rx=\"34\" ry=\"20\"/><ellipse cx=\"87\" cy=\"31\" rx=\"29\" ry=\"17\"/></g><path d=\"M54 23L37 56H51L43 83 71 46H55L65 23Z\" fill=\"#ffed90\"/><path d=\"M0 80Q50 60 100 82V100H0Z\" fill=\"#273c46\"/>",
+"scene:crystal":"<defs><linearGradient id=\"sky\" x2=\"0\" y2=\"1\"><stop stop-color=\"#231b50\"/><stop offset=\"1\" stop-color=\"#5b4492\"/></linearGradient></defs><rect width=\"100\" height=\"100\" fill=\"url(#sky)\"/><g stroke=\"#d4b8ff\" stroke-width=\"1\"><path d=\"M3 100L12 60 26 44 32 100Z\" fill=\"#a975e3\"/><path d=\"M28 100L44 24 61 45 65 100Z\" fill=\"#5bc4d9\"/><path d=\"M65 100L75 46 92 32 100 100Z\" fill=\"#bb78e3\"/></g><path d=\"M44 24L51 100M92 32L83 100\" stroke=\"#fff\" opacity=\".5\"/>",
+"scene:ruins":"<defs><linearGradient id=\"sky\" x2=\"0\" y2=\"1\"><stop stop-color=\"#b4c6a9\"/><stop offset=\"1\" stop-color=\"#647e69\"/></linearGradient></defs><rect width=\"100\" height=\"100\" fill=\"url(#sky)\"/><path d=\"M0 78Q50 58 100 77V100H0Z\" fill=\"#54724e\"/><g fill=\"#8f9290\" stroke=\"#626b65\"><path d=\"M12 82V29H27V82M72 82V29H87V82M8 29H91V17H8Z\"/><path d=\"M35 88V49H47V88M56 88V62H66V88\"/></g><path d=\"M14 24Q30 35 20 50T24 75M85 28Q66 48 85 65\" fill=\"none\" stroke=\"#5d9c54\" stroke-width=\"4\"/>",
+"scene:swamp":"<defs><linearGradient id=\"sky\" x2=\"0\" y2=\"1\"><stop stop-color=\"#52684d\"/><stop offset=\"1\" stop-color=\"#222e35\"/></linearGradient></defs><rect width=\"100\" height=\"100\" fill=\"url(#sky)\"/><path d=\"M0 70Q50 52 100 71V100H0Z\" fill=\"#687d4d\"/><path d=\"M0 85Q50 70 100 85V100H0Z\" fill=\"#3c6053\"/><g stroke=\"#413d32\" stroke-width=\"6\" fill=\"none\"><path d=\"M14 82V20L1 8M14 40L30 23M83 84V16L65 5M83 43L98 21\"/></g><g fill=\"#a7bba2\" opacity=\".35\"><ellipse cx=\"35\" cy=\"70\" rx=\"38\" ry=\"7\"/><ellipse cx=\"78\" cy=\"82\" rx=\"35\" ry=\"6\"/></g>"
 };
 export const validBackground=value=>{
  if(BACKGROUNDS.some(([id])=>id===value)||SCENES.some(([id])=>id===value))return value;
@@ -36,13 +41,19 @@ export function backgroundCss(value){
 }
 export function validAvatar(value){
  const id=value&&typeof value==="object"?value.id:value;
- if(typeof id==="string"&&id.startsWith("ball:")&&BALLS.some(([slug])=>"ball:"+slug===id))return id;
  const n=Number(id);return Number.isInteger(n)&&n>=1&&n<=1025?n:25;
 }
 export const cleanProfileName=name=>String(name||"").trim().slice(0,20)||"Spieler";
+export const validNameColor=v=>typeof v==="string"&&/^gradient:#[0-9a-f]{6}:#[0-9a-f]{6}$/i.test(v)?v.toLowerCase():validColor(v);
+export function nameStyle(value){
+ const v=validNameColor(value);
+ if(!v.startsWith("gradient:"))return {color:v};
+ const [,a,b]=v.split(":");
+ return {backgroundImage:"linear-gradient(110deg,"+a+","+b+")",backgroundClip:"text",WebkitBackgroundClip:"text",color:"transparent",WebkitTextFillColor:"transparent"};
+}
 export function avatarAppearance(value){
  const o=value&&typeof value==="object"?value:{id:value};
- return {id:validAvatar(o.id),background:validBackground(o.background),nameColor:validColor(o.nameColor)};
+ return {id:validAvatar(o.id),background:validBackground(o.background),nameColor:validNameColor(o.nameColor)};
 }
 function normalizeProfile(p={}){
  const appearance=avatarAppearance(p.avatar&&typeof p.avatar==="object"?p.avatar:{id:p.avatar,background:p.background,nameColor:p.nameColor});
@@ -65,26 +76,5 @@ export function roomAvatar(value){
 }
 export const defaultPlayerName=()=>getPlayerProfile().name;
 const SPRITES="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/";
-// Crisp, stylized vector icons instead of upscaled 30px item sprites.
-const BALL_COLORS={
- "poke-ball":["#ef393e","#f4f4f5"],"great-ball":["#3677dd","#f3f5ff","#eb4146"],"ultra-ball":["#252b37","#f3f3f4","#f6d640"],"master-ball":["#773bba","#f7f5ff","#ee93d9","M"],
- "premier-ball":["#f8f8fb","#e8eaf0","#e54b57"],"luxury-ball":["#30303d","#33333c","#e7bb67"],"dive-ball":["#39b7e5","#e2f5ff","#f4ffff"],"dusk-ball":["#204b37","#25382f","#ef742d"],"quick-ball":["#3b85d6","#d8f4ff","#ffe55b"],"heal-ball":["#ee97d3","#f6e5ea","#ffe497"],"timer-ball":["#faf7f0","#dce2e9","#e0524c"],"repeat-ball":["#f39134","#e8e5e1","#f4d14d"],"nest-ball":["#72ad4c","#f2ecb2","#dac453"],"net-ball":["#4dc5cd","#e3edf2","#21374a"],"friend-ball":["#68ae56","#edf2dc","#e45643"],"love-ball":["#ea87c1","#f7d8ed","#fff0fa","♥"],"moon-ball":["#375b83","#e6e8f0","#f4cf55","☾"],"heavy-ball":["#78808f","#c4ccd7","#496b9d"],"level-ball":["#eac04a","#f2eee2","#d7543e","V"],"lure-ball":["#419ac9","#eef2f4","#ef6853"],"fast-ball":["#f39c40","#f2eadc","#f4e65a","ϟ"],"dream-ball":["#ed86c0","#c667aa","#f5b5e3"],"beast-ball":["#2659b9","#18346e","#f5cf54"],"safari-ball":["#5a994d","#d7dab0","#334e35"],"sport-ball":["#e56539","#f5e8e0","#f5bb60"]
-};
-function ballVector(slug){
- const [top,bottom,accent=top,mark]=BALL_COLORS[slug]||BALL_COLORS["poke-ball"];
- const patterns={
- "great-ball":'<path d="M23 27l14 18m40-18L63 45" stroke-width="9"/>',
- "ultra-ball":'<path d="M27 47V25m46 22V25M27 25h46" stroke-width="9"/>',
- "master-ball":'<path d="M23 21l10 8m44-8-10 8" stroke-width="11"/>',
- "net-ball":'<path d="M12 38L37 11m-20 1 36 36m-7-38 34 36M64 11L33 48M84 23L61 48" stroke-width="4"/>',
- "repeat-ball":'<path d="M28 34a22 14 0 1 1 42 0M28 34l-1-12m1 12 12-4" stroke-width="5"/>',
- "quick-ball":'<path d="M15 27l23 18L52 9m9 2 24 33" stroke-width="8"/>',
- "beast-ball":'<path d="M14 30l25 12L50 9l11 33 25-12" stroke-width="6"/>',
- "dusk-ball":'<path d="M13 38l18-16 19 18 19-18 18 16" stroke-width="6"/>',
- "nest-ball":'<path d="M15 39Q50 3 85 39M24 45Q50 20 76 45" stroke-width="6"/>'
- };
- const pattern=patterns[slug]||'<path d="M21 27Q50 12 79 27" stroke-width="7"/>';
- return svgUri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><clipPath id="c"><circle cx="50" cy="50" r="43"/></clipPath></defs><g clip-path="url(#c)"><path fill="'+top+'" d="M0 0h100v50H0z"/><path fill="'+bottom+'" d="M0 50h100v50H0z"/><g fill="none" stroke="'+accent+'" stroke-linecap="round" stroke-linejoin="round">'+pattern+'</g><ellipse cx="30" cy="23" rx="13" ry="7" fill="white" opacity=".22" transform="rotate(-30 30 23)"/>'+(mark?'<text x="50" y="39" text-anchor="middle" fill="'+(slug==="master-ball"?"#fff":accent)+'" font-size="25" font-weight="bold" font-family="sans-serif">'+mark+'</text>':'')+'<path d="M0 50h100" stroke="#20252f" stroke-width="10"/></g><circle cx="50" cy="50" r="43" fill="none" stroke="#20252f" stroke-width="5"/><circle cx="50" cy="50" r="14" fill="#edf2f7" stroke="#20252f" stroke-width="5"/><circle cx="50" cy="50" r="7" fill="white" stroke="#8c97a5" stroke-width="2"/></svg>');
-}
-export const avatarUrl=value=>{const id=validAvatar(value);return typeof id==="string"?ballVector(id.slice(5)):SPRITES+"pokemon/other/official-artwork/"+id+".png";};
-export const avatarFallback=value=>{const id=validAvatar(value);return typeof id==="number"?SPRITES+"pokemon/"+id+".png":ballVector("poke-ball");};
+export const avatarUrl=value=>SPRITES+"pokemon/other/official-artwork/"+validAvatar(value)+".png";
+export const avatarFallback=value=>SPRITES+"pokemon/"+validAvatar(value)+".png";
