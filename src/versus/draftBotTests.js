@@ -1,0 +1,75 @@
+export function runDraftBotTests(P,E,G,iterations=100){
+ let assertions=0;
+ const assert=(condition,message)=>{assertions++;if(!condition)throw Error(message);};
+ const {GOAL_BOTS,goalBotPlan,forcedBlinds,voluntaryAllowed,resolveConfigs,optionKeyOf,eligibleToBid}=P;
+ let seed=12345678;
+ const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ const ids=["a","b","c","d","e","f","g","h"];
+ const fixture=(teamIds=ids)=>({teamIds,teams:Object.fromEntries(teamIds.map(t=>[t,[]])),budgets:Object.fromEntries(teamIds.map(t=>[t,10000])),totalPokemon:48,auctionCountDone:0});
+ const types=["normal","fire","water","grass","electric","ice","fighting","poison","ground","flying","psychic","bug","rock","ghost","dragon","dark","steel","fairy"];
+ const data={},pokemon=[];
+ for(let i=1;i<=200;i++){const p={dexId:i};pokemon.push(p);let a=types[Math.floor(rng()*18)],b=types[Math.floor(rng()*18)];data[i]={total:180+Math.floor(rng()*501),types:rng()<.65&&a!==b?[a,b]:[a]};}
+ const d=fixture(["a","b","c"]),s={winGoals:["lowBst"],lowBstMin:2,lowBstMax:3,forcedBlindAmount:100};
+ d.teams.a=[pokemon[0],pokemon[1],pokemon[2]];d.budgets.b=100;
+ const f=forcedBlinds(d,s,pokemon.slice(0,4),optionKeyOf,0);
+ assert(Object.values(f.bids).every(b=>b.teamId!=="a"),"Full teams must not receive forced bids");
+ assert(Object.values(f.bids).filter(b=>b.teamId==="b").length===1,"Reserve every compulsory bid");
+ assert(!voluntaryAllowed({...d,forcedBids:f.bids},s,"b","dex:99",100),"Cannot spend reserved money");
+ const c=fixture(["a","b"]);const ff=forcedBlinds(c,{},pokemon.slice(0,3),optionKeyOf,0);
+ assert(Object.values(ff.bids).map(b=>b.teamId).join(",")==="a,b,a","Clockwise rotation");
+ const next=forcedBlinds(c,{},[pokemon[3]],optionKeyOf,ff.cursor);
+ assert(Object.values(next.bids)[0].teamId==="b","Persist blind cursor");
+ for(const [goal,pool] of Object.entries(GOAL_BOTS)){
+  const cfg=resolveConfigs(pool.map(()=>({behavior1:"zufall",behavior2:"zufall",difficulty:"veryhard"})),{winGoals:[goal],allowBotDuplicates:false},[],rng);
+  assert(new Set(cfg.map(x=>x.behavior1)).size===8,"Unique primary "+goal);
+  assert(cfg.every(x=>x.behavior2==="none"),"No duplicate secondaries "+goal);
+  const out=resolveConfigs([{behavior1:pool[0],behavior2:"none",difficulty:"veryhard"}],{winGoals:[goal]},[],rng);
+  assert(out[0].behavior1===pool[0],"Manual "+goal);
+ }
+ assert(G.draftGoals({winGoals:["count","bst"]}).length===1,"One goal");
+ const rank=G.rankDraftGoal("lowBst",["a","b","c"],{a:[{dexId:1},{dexId:2}],b:[{dexId:3}],c:[{dexId:4},{dexId:5},{dexId:6}]},{"1":{total:300},"2":{total:300},"3":{total:100},"4":{total:200},"5":{total:200},"6":{total:200}},{lowBstMin:2,lowBstMax:3});
+ assert(rank.winners.join(",")==="c","Rank by mean and exclude undersized team");
+ for(const behavior of E.BOT_BEHAVIORS.filter(x=>!["none","zufall"].includes(x))){
+  for(let n=0;n<100;n++){
+   const budget=100+Math.floor(rng()*100)*100,hb=Math.floor(rng()*100)*100,left=1+Math.floor(rng()*48);
+   const v=E.decideBotBid({bot:{teamId:"a",behavior1:behavior,difficulty:"veryhard",reserveBias:.5},myBudget:budget,highestBid:hb,highestTeamId:"b",picksLeft:left,totalRounds:48,activeTeamCount:8,avgPrice:900,evoMaxTotal:450,specialFlags:{},rng});
+   assert(v==null||v===0||v<=budget&&v>=hb+100&&v%100===0,"Classic invalid bid "+behavior);
+  }
+ }
+ const simulations={};
+ for(const [goal,pool] of Object.entries(GOAL_BOTS)){
+  const stats=pool.map(name=>({name,wins:0,rest:0,disqualified:0,buys:0}));
+  for(let run=0;run<iterations;run++){
+   const ds=fixture(),settings={winGoals:[goal],lowBstMin:4,lowBstMax:6,forcedBlindAmount:100};
+   let cursor=Math.floor(rng()*ids.length);
+   for(let round=0;round<ds.totalPokemon;round++){
+    ds.auctionCountDone=round;
+    const p=pokemon[Math.floor(rng()*pokemon.length)];
+    const forced=forcedBlinds(ds,settings,[p],optionKeyOf,cursor);cursor=forced.cursor;ds.forcedBids=forced.bids;
+    const initial=Object.values(forced.bids)[0];if(!initial)break;
+    let highestBid=initial.amount,highestTeamId=initial.teamId;
+    for(let k=0;k<200;k++){
+     let best=null;
+     for(let i=0;i<ids.length;i++){
+      const plan=goalBotPlan({bot:{teamId:ids[i],behavior1:pool[i],difficulty:"veryhard"},draft:ds,settings,poke:p,data,highestBid,highestTeamId,rng});
+      const bid=plan.bid;
+      assert(!bid||bid%100===0&&bid<=ds.budgets[ids[i]]&&bid>=highestBid+100&&eligibleToBid(ds,settings,ids[i]),"Invalid goal bid "+goal+" "+pool[i]);
+      if(bid&&(!best||bid>best.bid))best={tid:ids[i],bid};
+     }
+     if(!best)break;
+     highestBid=best.bid;highestTeamId=best.tid;
+    }
+    ds.budgets[highestTeamId]-=highestBid;ds.teams[highestTeamId].push(p);
+    assert(ds.budgets[highestTeamId]>=0,"Negative budget");
+    assert(goal!=="lowBst"||ds.teams[highestTeamId].length<=6,"Team cap");
+   }
+   const result=G.rankDraftGoal(goal,ids,ds.teams,data,settings);
+   for(let i=0;i<ids.length;i++){
+    const row=result.rows.find(x=>x.tid===ids[i]);stats[i].wins+=result.winners.includes(ids[i])?1/result.winners.length:0;
+    stats[i].rest+=ds.budgets[ids[i]];stats[i].buys+=ds.teams[ids[i]].length;stats[i].disqualified+=row.eligible?0:1;
+   }
+  }
+  simulations[goal]=stats.map(x=>({name:x.name,winPct:Math.round(x.wins/iterations*1000)/10,rest:Math.round(x.rest/iterations),buys:Math.round(x.buys/iterations*10)/10,disqualified:x.disqualified}));
+ }
+ return {assertions,iterationsPerGoal:iterations,simulations};
+}
