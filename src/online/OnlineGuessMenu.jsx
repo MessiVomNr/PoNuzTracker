@@ -1,3 +1,5 @@
+import {defaultPlayerName,getPlayerProfile} from "../utils/playerProfile";
+import {friendlyError} from "../utils/friendlyError";
 // src/online/OnlineGuessMenu.jsx
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -11,7 +13,7 @@ import "../games/guessStyles.css";
 
 function getSavedName() {
   try {
-    return localStorage.getItem("onlineGuessPlayerName") || "";
+    return defaultPlayerName();
   } catch {
     return "";
   }
@@ -90,7 +92,7 @@ export default function OnlineGuessMenu() {
       navigateToOnlineRoom(result);
     } catch (error) {
       console.error(error);
-      setErrorText(error?.message || "Die Lobby konnte nicht erstellt werden.");
+      setErrorText(friendlyError(error,"Die Lobby konnte nicht erstellt werden."));
     } finally {
       setLoadingText("");
     }
@@ -117,7 +119,7 @@ export default function OnlineGuessMenu() {
       navigateToOnlineRoom(result);
     } catch (error) {
       console.error(error);
-      setErrorText(error?.message || "Der Lobbybeitritt ist fehlgeschlagen.");
+      setErrorText(friendlyError(error,"Der Lobbybeitritt ist fehlgeschlagen."));
     } finally {
       setLoadingText("");
     }
