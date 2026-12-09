@@ -9,8 +9,9 @@ export const GOAL_BOTS = {
 export const goalOf=s=> (s?.winGoals?.[0] || (s?.winCondition==="bst"?"bst":"classic"));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function lowLimits(s){
- const min=clamp(Math.trunc(Number(s?.lowBstMin)||4),1,30);
- return {min,max:clamp(Math.trunc(Number(s?.lowBstMax)||6),min,30)};
+ const minEnabled=s?.lowBstMinEnabled!==false,maxEnabled=s?.lowBstMaxEnabled!==false;
+ const min=minEnabled?clamp(Math.trunc(Number(s?.lowBstMin)||4),1,30):1;
+ return {min,max:maxEnabled?clamp(Math.trunc(Number(s?.lowBstMax)||6),min,30):Infinity,minEnabled,maxEnabled};
 }
 export const teamCap=s=>goalOf(s)==="lowBst"?lowLimits(s).max:Infinity;
 export const eligibleToBid=(d,s,tid)=>Number(d?.budgets?.[tid]||0)>=100&&(d?.teams?.[tid]||[]).length<teamCap(s);
@@ -136,7 +137,7 @@ function singleGoalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highes
   if(i===3){score*=p.total<=300?1.45:.90; if(team.length>=min)urgency*=1.18;}
   if(i===6){score*=p.total<=300?1.5:.85; if(p.total<=250)urgency+=.20;}
   if(i===7&&competitors.some(t=>t.length>=min&&totals(t,data)/t.length<(ownTotal+p.total)/(team.length+1)))urgency+=.15;
-  reason="Ø nach Kauf "+Math.round((ownTotal+p.total)/(team.length+1))+" · "+team.length+"/"+max;
+  reason="Ø nach Kauf "+Math.round((ownTotal+p.total)/(team.length+1))+" · "+team.length+(Number.isFinite(max)?"/"+max:"");
  }else if(goal==="count"){
   score=1; if(i===1||i===3||i===6)score*=clamp(market/Math.max(100,highestBid+100),.85,1.12);
   if(i===5)urgency+=clamp((oppCount-team.length)/4,0,.7);
@@ -209,4 +210,9 @@ export function preferredBotType(bot,frequency,rng=Math.random){
  const choices=Object.keys(frequency||{}).filter(t=>frequency[t]>0).sort((a,b)=>frequency[b]-frequency[a]||a.localeCompare(b));
  const viable=choices.slice(0,Math.max(1,Math.ceil(choices.length/2)));
  return viable[Math.floor(rng()*viable.length)]||null;
+}
+
+// Bulk settings affect only selected behavior fields, never bot IDs/names.
+export function applyBotPreset(configs,{difficulty,behavior1,behavior2}){
+ return configs.map(c=>{const d=difficulty||c.difficulty||"veryhard";return {...c,difficulty:d,behavior1:behavior1??c.behavior1??"zufall",behavior2:d==="veryhard"?(behavior2??c.behavior2??"zufall"):"none"};});
 }
