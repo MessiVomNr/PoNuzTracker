@@ -305,13 +305,6 @@ export default function Controls() {
             onChange={(v) => setHotkeyChecked("general", "openTeamCompare", v)}
           />
 
-          <Row
-            title={labelHotkey("general", "openBotGuide")}
-            value={general.openBotGuide}
-            conflict={conflicts["general.openBotGuide"]}
-            onChange={(v) => setHotkeyChecked("general", "openBotGuide", v)}
-          />
-
           {/* ✅ Level-Cap Hotkeys (K/L default, aber bindbar) */}
           <Row
             title={labelHotkey("general", "nextLevelCap")}
@@ -361,6 +354,12 @@ export default function Controls() {
 
       {tab === "draft" && (
         <div style={{ ...card, marginTop: 12, display: "grid", gap: 12 }}>
+          <Row
+            title={labelHotkey("general", "openBotGuide")}
+            value={general.openBotGuide}
+            conflict={conflicts["general.openBotGuide"]}
+            onChange={(v) => setHotkeyChecked("general", "openBotGuide", v)}
+          />
           <Row
             title={labelHotkey("draft", "bidSubmit")}
             value={draft.bidSubmit}
