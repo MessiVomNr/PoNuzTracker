@@ -169,7 +169,8 @@ function singleGoalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highes
  if(goal==="lowBst")cap=Math.min(cap,budget-reserve);
  if(goal!=="lowBst"&&remaining===1)cap=budget;
  cap=Math.floor(cap/100)*100;
- const next=highestBid+100;
+ const ownBlind=blind&&d.forcedBids?.[optionKeyOf(poke)]?.teamId===tid?Number(d.forcedBids[optionKeyOf(poke)].amount):0;
+ const next=Math.max(highestBid+100,ownBlind);
  if(cap<next||(!blind&&rng()>clamp(profile[3]+progress*.15+(diff==="easy"?-.2:0),.1,1)))return {bid:0,score,cap,reason};
  const stepScale=goal==="lowBst"?.65:.35;
  const amount=blind?cap:Math.min(cap,highestBid+Math.max(100,Math.floor((cap-highestBid)*profile[2]*stepScale/100)*100));
@@ -185,5 +186,6 @@ export function goalBotPlan(args){
  const score=(first.score*2+second.score)/3;
  const amount=Math.floor((first.bid*2+second.bid)/300)*100;
  const min=(args.highestBid||0)+100;
- return {bid:amount>=min&&cap>=min?Math.min(amount,cap):0,cap,score,reason:first.reason+" / "+second.reason};
+ const bid=amount>=min&&cap>=min?Math.min(amount,cap):0;
+ return {bid:args.blind&&!voluntaryAllowed(args.draft,args.settings,args.bot.teamId,optionKeyOf(args.poke),bid)?0:bid,cap,score,reason:first.reason+" / "+second.reason};
 }
