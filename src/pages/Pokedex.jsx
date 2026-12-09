@@ -1,3 +1,4 @@
+import {statRating,baseStatTotal} from "../utils/dexStatRating";
 // src/pages/Pokedex.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { GenerationStarter } from "../games/GenerationFilter";
@@ -892,7 +893,7 @@ export default function Pokedex() {
   async function resolveStatsIfNeeded(entry) {
     const id = Number(entry?.dexId);
     if (!Number.isFinite(id) || id <= 0) return;
-    if (statsCache[id]?.stats) return;
+    if (baseStatTotal(statsCache[id]?.stats)!==null) return;
 
     try {
       const pRes = await fetch(`https://pokeapi.co/api/v2/pokemon/${id}`);
@@ -915,8 +916,7 @@ export default function Pokedex() {
       const spd = map["special-defense"] ?? null;
       const spe = map.speed ?? null;
 
-      const nums = [hp, atk, def, spa, spd, spe].filter((x) => Number.isFinite(x));
-      const total = nums.reduce((a, b) => a + b, 0);
+      const total = baseStatTotal({hp, atk, def, spa, spd, spe});
 
       setStatsCache((prev) => ({
         ...prev,
@@ -1038,7 +1038,7 @@ export default function Pokedex() {
     backgroundImage: `
       radial-gradient(circle at 50% 0%, rgba(52, 211, 153, 0.13), transparent 34%),
       radial-gradient(circle at 0% 25%, rgba(96, 165, 250, 0.12), transparent 38%),
-      linear-gradient(180deg, rgba(5, 10, 24, 0.22), rgba(5, 10, 24, 0.78)),
+      linear-gradient(180deg, rgba(5, 10, 24, 0.10), rgba(5, 10, 24, 0.38)),
       url(${dexBg})
     `,
     backgroundSize: "cover",
@@ -1050,12 +1050,12 @@ export default function Pokedex() {
   const overlay = {
     border: "1px solid var(--pnt-border, rgba(137, 155, 184, 0.28))",
     background:
-      "linear-gradient(180deg, rgba(10, 18, 33, 0.92), rgba(6, 12, 24, 0.9))",
+      "linear-gradient(180deg, rgba(10, 18, 33, 0.68), rgba(6, 12, 24, 0.74))",
     borderRadius: "var(--pnt-radius, 14px)",
     padding: 16,
     boxShadow:
       "var(--pnt-shadow, 0 18px 48px rgba(0, 0, 0, 0.36)), inset 0 1px 0 rgba(255, 255, 255, 0.045)",
-    backdropFilter: "blur(10px)",
+    backdropFilter: "blur(2px)",
   };
 
   const btn = {
@@ -1148,7 +1148,7 @@ export default function Pokedex() {
     borderRadius: 18,
     border: "1px solid rgba(86, 220, 170, 0.28)",
     background:
-      "radial-gradient(circle at 0% 0%, rgba(52, 211, 153, 0.12), transparent 42%), linear-gradient(180deg, rgba(13, 24, 42, 0.78), rgba(9, 17, 31, 0.78))",
+      "radial-gradient(circle at 0% 0%, rgba(52, 211, 153, 0.12), transparent 42%), linear-gradient(180deg, rgba(13, 24, 42, 0.62), rgba(9, 17, 31, 0.68))",
     padding: 16,
     boxShadow:
       "0 18px 60px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.045)",
@@ -1323,6 +1323,7 @@ export default function Pokedex() {
                       {p.gen ? <> · Gen {p.gen}</> : null}
                       {formBadge ? <> · {formBadge}</> : null}
                     </div>
+                    {(isActive||statsCache[p.dexId]?.stats)&&<div style={{fontWeight:900,fontSize:12,color:statRating(baseStatTotal(statsCache[p.dexId]?.stats),{total:true}).color}}>BST: {baseStatTotal(statsCache[p.dexId]?.stats)??"—"}</div>}
                   </div>
 
                   <div
@@ -1371,6 +1372,7 @@ export default function Pokedex() {
   function renderEvoAndStats(dexId) {
   const evo = evoCache[dexId]?.chainDexIds || [];
   const st = statsCache[dexId];
+  const total=baseStatTotal(st?.stats);
 
   const statRows = st?.stats
     ? [
@@ -1385,18 +1387,6 @@ export default function Pokedex() {
 
   const max = 180;
 
-  function statFillStyle(k) {
-    // bewusst “Pokémon-like” Farben
-    const map = {
-      hp: { a: "rgba(70, 220, 140, 0.92)", b: "rgba(70, 220, 140, 0.28)" },    // grün
-      atk: { a: "rgba(255, 92, 92, 0.92)", b: "rgba(255, 92, 92, 0.26)" },     // rot
-      def: { a: "rgba(88, 140, 255, 0.92)", b: "rgba(88, 140, 255, 0.26)" },   // blau
-      spa: { a: "rgba(185, 110, 255, 0.92)", b: "rgba(185, 110, 255, 0.26)" }, // lila
-      spd: { a: "rgba(80, 220, 255, 0.92)", b: "rgba(80, 220, 255, 0.22)" },   // cyan
-      spe: { a: "rgba(255, 210, 80, 0.92)", b: "rgba(255, 210, 80, 0.22)" },   // gelb
-    };
-    return map[k] || { a: "rgba(255,255,255,0.75)", b: "rgba(255,255,255,0.18)" };
-  }
 
   return (
     <div
@@ -1413,13 +1403,7 @@ export default function Pokedex() {
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10 }}>
         <div style={{ fontWeight: 1000, letterSpacing: 0.2, opacity: 0.95 }}>Quick Info</div>
         <div style={{ fontSize: 12, opacity: 0.75, fontWeight: 900 }}>
-          {st?.total ? (
-            <>
-              BST: <b>{st.total}</b>
-            </>
-          ) : (
-            " "
-          )}
+          {total!==null?<span title={statRating(total,{total:true}).label}>BST: <b style={{color:statRating(total,{total:true}).color,fontSize:15}}>{total}</b></span>:"BST: —"}
         </div>
       </div>
 
@@ -1505,9 +1489,9 @@ export default function Pokedex() {
         {statRows.length ? (
           <div style={{ display: "grid", gap: 8 }}>
             {statRows.map((r) => {
-              const v = Number(r.v);
-              const pct = Number.isFinite(v) ? Math.max(0, Math.min(1, v / max)) : 0;
-              const col = statFillStyle(r.k);
+              const v = r.v;
+              const pct = typeof v==="number"&&Number.isFinite(v) ? Math.max(0, Math.min(1, v / max)) : 0;
+              const col = statRating(v);
 
               return (
                 <div key={r.k} style={{ display: "grid", gridTemplateColumns: "54px 1fr 42px", gap: 10, alignItems: "center" }}>
@@ -1527,13 +1511,13 @@ export default function Pokedex() {
                         height: "100%",
                         width: `${pct * 100}%`,
                         borderRadius: 999,
-                        background: `linear-gradient(90deg, ${col.a}, ${col.b})`,
+                        background: `linear-gradient(90deg, ${col.color}90, ${col.color})`,
                         boxShadow: `0 0 0 1px rgba(255,255,255,0.10) inset, 0 10px 22px rgba(0,0,0,0.35)`,
                       }}
                     />
                   </div>
 
-                  <div style={{ textAlign: "right", fontSize: 12, fontWeight: 1000, opacity: 0.9 }}>
+                  <div title={col.label} style={{ textAlign: "right", fontSize: 14, fontWeight: 1000, color:col.color }}>
                     {Number.isFinite(v) ? v : "—"}
                   </div>
                 </div>
@@ -2180,6 +2164,7 @@ export default function Pokedex() {
                               #{current.dexId}
                               {current.gen ? <> · Gen {current.gen}</> : null}
                             </div>
+                            <div style={{marginTop:6,fontWeight:950,fontSize:15,color:statRating(baseStatTotal(statsCache[current.dexId]?.stats),{total:true}).color}}>BST: {baseStatTotal(statsCache[current.dexId]?.stats)??"—"}</div>
                           </div>
 
                           <div
