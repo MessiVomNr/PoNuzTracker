@@ -4,6 +4,7 @@ import {ensureAnonAuth} from "../firebase";
 import {botLabel,botDescription,DIFFICULTY_LABELS,GOAL_DESCRIPTIONS} from "../versus/draftBotDescriptions";
 import standardPokemonData from "../versus/draftPokemonMeta.json";
 import {settleBlindRound} from "../versus/draftBlindSettlement";
+import {simulateDraft} from "../versus/draftQuickSimulation";
 // src/versus/DuoVersusAuction.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {readAudioSettings,publishAudioSettings,subscribeAudioSettings} from "../utils/audioSettings";
@@ -1104,6 +1105,8 @@ export default function DuoVersusAuction() {
   const [room, setRoom] = useState(null);
   const [err, setErr] = useState("");
   const [typeModalOpen, setTypeModalOpen] = useState(false);
+  const [quickProgress,setQuickProgress]=useState(null);
+  const startLock=useRef(false);
   const [bulkBot,setBulkBot]=useState({difficulty:"veryhard",behavior1:"zufall",behavior2:"zufall"});
 // Shared master audio preferences (0..1 in storage, percent in UI).
 const [soundSettings,setSoundSettings]=useState(readAudioSettings);
@@ -2857,8 +2860,11 @@ const normalizedSettings = {
 
 
   // ===== Start Draft (host) =====
-  async function startDraft() {
-    if (!meIsHost) return;
+  async function startDraft(quick=false) {
+    if (!meIsHost||startLock.current||phase!=="lobby") return;
+    if(quick===true&&Number(settings.participants||0)!==0){setErr("Für die Schnellsimulation bitte 0 Spieler einstellen.");return;}
+    startLock.current=true;setErr("");if(quick===true)setQuickProgress("Pokémon-Pool wird vorbereitet …");
+    try {
 
     const gen = clampInt(settings.generation, 1, 9);
    const participants = clampInt(settings.participants ?? 0, 0, 20);
@@ -2998,7 +3004,7 @@ if(!current){window.alert("Der erlaubte Pokémon-Pool ist leer.");return;}
 const initialBlindBids = {};
 const initialForced=settings.forcedBlindEnabled!==false?forcedBlinds({teamIds:localTeamIds,budgets,teams},settings,currentOptions,getPokemonAuctionKey,Math.floor(Math.random()*localTeamIds.length)):{bids:{},cursor:0};
 const firstForced=Object.values(initialForced.bids)[0];
-    await updateDoc(roomRef, {
+    const startUpdate={
       "versus.auction.phase": "auction",
       "versus.auction.settings": {
         generation: gen,
@@ -3049,9 +3055,36 @@ const firstForced=Object.values(initialForced.bids)[0];
       "versus.auction.timer": { running: !!current&&(startsBlind||!!firstForced||goalOf(settings)!=="classic"), paused: false, remaining: secondsPerBid },
       "versus.auction.updatedAt": serverTimestamp(),
       updatedAt: serverTimestamp(),
+    };
+    if(quick===true){
+      const simulationSettings=startUpdate["versus.auction.settings"];
+      const simulated=await simulateDraft({
+        initial:startUpdate["versus.auction.draft"],settings:simulationSettings,data:standardPokemonData,
+        keyOf:getPokemonAuctionKey,statsKey:bstPokemonKey,familyIds:draftFamilyIds,makeTeamPokemon:makeDraftTeamPokemon,
+        specialFlags:p=>getSpecialFlags(p.dexId,{isMega:!!p.formKey}),
+        loadData:loadDraftGoalData,
+        nextOptions:async(index,banned)=>{
+          if(auctionModeStart===AUCTION_MODES.BLIND_MULTI)return findNextAllowedManyFromPool(pool,index,banned,blindMultiCount);
+          const found=findNextAllowedFromPool(pool,index,banned);
+          const p=found.nextDex?await poolItemToCurrent(found.nextDex):null;
+          return {options:p?[p]:[],nextIndex:found.nextIndex};
+        },
+        onProgress:(done,total)=>setQuickProgress("Simulation "+done+" / "+total)
+      });
+      startUpdate["versus.auction.phase"]="results";
+      startUpdate["versus.auction.draft"]=simulated;
+      startUpdate["versus.auction.timer"]={running:false,paused:false,remaining:0};
+    }
+    await runTransaction(db,async tx=>{
+      const snap=await tx.get(roomRef);
+      const live=snap.data();
+      if(!snap.exists()||live.hostPlayerId!==myPlayerId||(live.versus?.auction?.phase||"lobby")!=="lobby")throw Error("Die Lobby hat sich verändert. Bitte erneut starten.");
+      if(JSON.stringify(live.versus?.auction?.settings||{})!==JSON.stringify(auction?.settings||{}))throw Error("Die Einstellungen wurden während der Vorbereitung geändert. Bitte erneut starten.");
+      tx.update(roomRef,startUpdate);
     });
-
     setBidInput(100);
+    }catch(e){setErr(friendlyError(e,"Der Draft konnte nicht gestartet werden."));}
+    finally{startLock.current=false;setQuickProgress(null);}
   }
 
   async function restartDraftToSetup() {
@@ -5718,7 +5751,8 @@ function teamTitle(tid) {
               {meIsHost && (
                 <button
                   type="button"
-                  onClick={startDraft}
+                  onClick={()=>startDraft(false)}
+                  disabled={!!quickProgress}
                   style={{
                     ...btnPrimary,
                     padding: draftIsCompact ? "10px 12px" : "12px 18px",
@@ -5729,6 +5763,7 @@ function teamTitle(tid) {
                   Draft starten
                 </button>
               )}
+              {meIsHost&&Number(settings.participants||0)===0&&<button type="button" style={btnSecondary} disabled={!!quickProgress} onClick={()=>startDraft(true)}>{quickProgress||"Schnellsimulation"}</button>}
             </div>
           </div>
 
@@ -6775,7 +6810,7 @@ function teamTitle(tid) {
       {phase === "results" && (
         <section style={revealPanelStyle}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center" }}>
-            <div style={{ fontWeight: 900, fontSize: 18 }}>{hasGoals?"Draft-Wettkampf beendet":"Draft fertig ✅"}</div>
+            <div style={{ fontWeight: 900, fontSize: 18 }}>{draft.simulation?"Schnellsimulation – Ergebnis":hasGoals?"Draft-Wettkampf beendet":"Draft fertig ✅"}</div>
             <button style={btnGhostSmall} onClick={goLobby} title="Zur Versus-Lobby">
               Zurück zur Lobby
             </button>
@@ -6790,6 +6825,7 @@ function teamTitle(tid) {
               </>}
             </div>;})}
           </div>:<div style={{ opacity: 0.85, marginBottom: 10 }}>Jetzt kann jeder sein Team in der ROM nachbauen.</div>}
+          {draft.simulation&&<details style={{margin:"12px 0",padding:12,border:"1px solid #405575",borderRadius:10}}><summary style={{cursor:"pointer",fontWeight:900}}>Kaufverlauf · {draft.auctionCountDone} Auktionen</summary>{(draft.simulationHistory||[]).map(r=><div key={r.round} style={{padding:"8px 0",borderBottom:"1px solid #33445d"}}><b>Runde {r.round}</b>{r.awards.length?r.awards.map((p,i)=><div key={i}>{teamTitle(p.teamId)} · {p.name} · {Number(p.price).toLocaleString("de-DE")} €{p.forced?" · Pflichtblind":p.compensation?" · Kompensation":""}</div>):<div>Kein Verkauf</div>}</div>)}</details>}
           <DraftBattle key={roomId} roomRef={roomRef} auction={auction} host={meIsHost} playerId={myPlayerId} teamTitle={teamTitle}/>
           
           <div style={{ display: "grid", gridTemplateColumns: draftIsPortraitMobile?"minmax(0,1fr)":"repeat(2, minmax(0, 1fr))", gap: 12 }}>
