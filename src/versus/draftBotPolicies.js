@@ -1,0 +1,158 @@
+// Shared draft rules and goal-specific bot policies. No access to hidden bids or pool order.
+export const GOAL_BOTS = {
+ bst:["Power-Paul","Effizienz-Erik","Rechen-Ralf","Legenden-Leon","Massen-Moritz","Comeback-Carlo","Blockade-Boris","Gedulds-Günther"],
+ lowBst:["Mini-Michi","Low-Lukas","Warte-Walter","Sicherungs-Simon","All-in-Achim","Risiko-Rico","Statistik-Stefan","Duell-Dennis"],
+ count:["Mengen-Manni","Schnäppchen-Susi","Hamster-Harry","Knauser-Karl","Endspurt-Emil","Konkurrenz-Kevin","Preisdrücker-Peter","Vorsprung-Vera"],
+ sameType:["Mono-Marvin","Flex-Felix","Doppel-Dieter","Typen-Torsten","Sturkopf-Sascha","Wechsel-Willi","Mono-Maren","Sabotage-Silke"],
+ diverseTypes:["Vielfalt-Viktor","Exoten-Egon","Combo-Conny","Lücken-Lars","Spar-Sarah","Blockade-Benni","Planungs-Pia","Sprint-Sven"]
+};
+export const goalOf=s=> (s?.winGoals?.[0] || (s?.winCondition==="bst"?"bst":"classic"));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+export function lowLimits(s){
+ const min=clamp(Math.trunc(Number(s?.lowBstMin)||4),1,30);
+ return {min,max:clamp(Math.trunc(Number(s?.lowBstMax)||6),min,30)};
+}
+export const teamCap=s=>goalOf(s)==="lowBst"?lowLimits(s).max:Infinity;
+export const eligibleToBid=(d,s,tid)=>Number(d?.budgets?.[tid]||0)>=100&&(d?.teams?.[tid]||[]).length<teamCap(s);
+export const blindAmount=s=>Math.max(100,Math.floor((Number(s?.forcedBlindAmount)||100)/100)*100);
+export function forcedBlinds(d,s,options,keyOf,start=0){
+ const ids=d.teamIds||[],bids={},reserved={},slots={};let cursor=start;
+ if(!ids.length)return {bids,cursor};
+ for(const p of options){
+  for(let i=0;i<ids.length;i++){
+   const tid=ids[cursor%ids.length];cursor++;
+   const available=Number(d.budgets?.[tid]||0)-(reserved[tid]||0);
+   if(available<100||(d.teams?.[tid]||[]).length+(slots[tid]||0)>=teamCap(s))continue;
+   const amount=Math.min(blindAmount(s),Math.floor(available/100)*100);
+   const optionKey=keyOf(p);
+   bids[optionKey]={teamId:tid,optionKey,amount,updatedAtMs:0,forced:true};
+   reserved[tid]=(reserved[tid]||0)+amount;slots[tid]=(slots[tid]||0)+1;break;
+  }
+ }
+ return {bids,cursor};
+}
+export function voluntaryAllowed(d,s,tid,key,amount){
+ if(!eligibleToBid(d,s,tid))return false;
+ const obligations=Object.values(d.forcedBids||{}).filter(b=>b.teamId===tid&&b.optionKey!==key);
+ return amount>=100&&amount%100===0&&amount>=Number(d.forcedBids?.[key]?.teamId===tid?d.forcedBids[key].amount:0)
+ &&amount+obligations.reduce((a,b)=>a+b.amount,0)<=Number(d.budgets?.[tid]||0)
+ &&(d.teams?.[tid]||[]).length+obligations.length<teamCap(s);
+}
+export function behaviorPool(s,classic){
+ const pool=GOAL_BOTS[goalOf(s)]||classic.filter(x=>x!=="none"&&x!=="zufall");
+ return Array.isArray(s?.allowedBotBehaviors)?pool.filter(x=>s.allowedBotBehaviors.includes(x)):pool;
+}
+export function resolveConfigs(configs,s,classic,rng=Math.random){
+ const pool=behaviorPool(s,classic),duplicates=s?.allowBotDuplicates!==false,used=new Set();
+ const pick=(excluded=[])=>{
+  const available=pool.filter(x=>!excluded.includes(x)&&(duplicates||!used.has(x)));
+  if(!available.length)return "none";
+  const x=available[Math.floor(rng()*available.length)];used.add(x);return x;
+ };
+ // Reserve explicit primary selections first so random bots cannot steal them.
+ if(!duplicates)for(const c of configs){if(pool.includes(c.behavior1)){if(used.has(c.behavior1))throw Error("Doppelte Bot-Persönlichkeit: "+c.behavior1);used.add(c.behavior1);}}
+ return configs.map(c=>{
+  const b1=pool.includes(c.behavior1)?c.behavior1:c.behavior1==="none"?"none":pick();
+  if(b1==="none"&&c.behavior1!=="none")throw Error("Zu wenige erlaubte Bot-Persönlichkeiten.");
+  const secondary=c.difficulty==="veryhard";
+  let b2="none";
+  if(secondary){b2=pool.includes(c.behavior2)&&c.behavior2!==b1?c.behavior2:c.behavior2==="none"?"none":pick([b1]);}
+  return {...c,behavior1:b1,behavior2:b2};
+ });
+}
+export const pokemonKey=p=>p?.formKey||String(Number(p?.dexId)||0);
+const info=(p,data)=>data?.[pokemonKey(p)]||null;
+const counts=(team,data)=>{
+ const m={};for(const p of team)for(const t of info(p,data)?.types||[])m[t]=(m[t]||0)+1;return m;
+};
+const totals=(team,data)=>team.reduce((a,p)=>a+(info(p,data)?.total||0),0);
+const bestType=m=>Math.max(0,...Object.values(m));
+const PROFILE=[
+ // price multiplier, early preference, step fraction, patience
+ [1.50,1.10,.23,.90],[.83,1,.04,.65],[1.08,1,.10,.85],[1.6,.68,.28,.7],
+ [.76,1.2,.06,.85],[1.25,.78,.15,.85],[1.3,1,.13,.8],[.9,.45,.06,.55]
+];
+const PROFILES={
+ bst:PROFILE,
+ lowBst:[[1.2,1,.07,.8],[1.5,1,.2,.9],[.95,.45,.05,.5],[.9,1.35,.06,.95],[1.7,1,.35,.9],[1.25,.45,.15,.45],[1,1,.08,.8],[1.3,1,.14,.85]],
+ count:[[.85,1.1,.04,.95],[.6,1,.02,.75],[1.1,1.4,.07,.95],[.7,1,.03,.8],[.8,.35,.04,.6],[1.15,.85,.08,.9],[.8,1,.04,.85],[1,1,.06,.9]],
+ sameType:[[1.2,1,.1,.9],[1,1.1,.06,.8],[1.15,1,.1,.85],[.95,1,.05,.8],[1.55,1,.2,.95],[1.05,.9,.09,.8],[.7,1,.03,.8],[1.3,1,.13,.85]],
+ diverseTypes:[[1.1,1,.08,.85],[1.35,.7,.15,.8],[1.4,1,.18,.9],[1.1,.85,.1,.85],[.7,1,.03,.8],[1.25,1,.12,.8],[1.05,.9,.07,.8],[1.25,1.4,.13,.95]]
+};
+export function goalBotPlan({bot,draft:d,settings:s,poke,data,highestBid=0,highestTeamId=null,blind=false,rng=Math.random}){
+ const goal=goalOf(s),pool=GOAL_BOTS[goal],tid=bot.teamId;
+ if(!pool||!eligibleToBid(d,s,tid)||(!blind&&highestTeamId===tid))return {bid:0,score:0,reason:"Nicht berechtigt"};
+ const team=d.teams?.[tid]||[],budget=Number(d.budgets?.[tid]||0),p=info(poke,data);
+ const remaining=Math.max(1,Number(d.totalPokemon||s.totalPokemon||1)-Number(d.auctionCountDone||0));
+ const progress=clamp(1-remaining/Math.max(1,Number(d.totalPokemon||s.totalPokemon||1)),0,1);
+ const competitors=(d.teamIds||[]).filter(x=>x!==tid).map(x=>d.teams?.[x]||[]);
+ const market=Math.max(100,Object.values(d.budgets||{}).reduce((a,b)=>a+Number(b||0),0)/Math.max(1,remaining*(blind&&s.auctionMode==="blindMulti"?Number(s.blindMultiCount||3):1)));
+ const expected=Math.max(1,remaining/Math.max(1,(d.teamIds||[]).filter(x=>eligibleToBid(d,s,x)).length));
+ const own=counts(team,data),types=p?.types||[],fresh=types.filter(t=>!own[t]).length;
+ const ownTotal=totals(team,data),oppTotal=Math.max(0,...competitors.map(t=>totals(t,data)));
+ const oppCount=Math.max(0,...competitors.map(t=>t.length));
+ const oppMono=Math.max(0,...competitors.map(t=>bestType(counts(t,data))));
+ const oppDiverse=Math.max(0,...competitors.map(t=>Object.keys(counts(t,data)).length));
+ const ix=pool.indexOf(bot.behavior1),second=pool.indexOf(bot.behavior2),i=ix<0?2:ix;
+ const a=PROFILES[goal][i],b=second>=0?PROFILES[goal][second]:a;
+ const profile=a.map((v,k)=>(v*2+b[k])/3);
+ let score=0,urgency=1,reserve=0,reason="";
+ if(goal!=="count"&&!p)return {bid:0,score:0,reason:"Pokémon-Daten fehlen"};
+ if(goal==="bst"){
+  score=p.total/450;
+  if(i===0)score*=Math.pow(p.total/450,1.5);
+  if(i===1||i===4)score*=.8+Math.min(1.2,market/Math.max(100,highestBid+100))*.35;
+  if(i===2||i===5)urgency+=clamp((oppTotal-ownTotal)/1800,0,.75)*progress;
+  if(i===3)score*=p.total>=580?1.45:.48+progress*.5;
+  if(i===6&&highestTeamId)urgency+=.35;
+  reason="BST "+p.total;
+ }else if(goal==="lowBst"){
+  const {min,max}=lowLimits(s),missing=Math.max(0,min-team.length),avg=team.length?ownTotal/team.length:Infinity;
+  reserve=Math.max(0,missing-1)*100;
+  const need=missing/Math.max(1,expected);
+  score=clamp((540-p.total)/260,0,1.65);
+  if(team.length&&p.total>=avg&&missing===0)return {bid:0,score:0,reason:"Verschlechtert Durchschnitt"};
+  if(missing>0){score=Math.max(score,clamp(need*(i===3?.95:i===5?.45:.7),0,1.3));urgency+=clamp(need-0.5,0,1);}
+  if(i===0||i===5)score*=p.total<320?1.25:.65;
+  if(i===6)score*=p.total<300?1.2:1;
+  if(i===7&&competitors.some(t=>t.length>=min&&totals(t,data)/t.length<(ownTotal+p.total)/(team.length+1)))urgency+=.15;
+  reason="Ø nach Kauf "+Math.round((ownTotal+p.total)/(team.length+1))+" · "+team.length+"/"+max;
+ }else if(goal==="count"){
+  score=1; if(i===1||i===3||i===6)score*=clamp(market/Math.max(100,highestBid+100),.45,1.5);
+  if(i===5)urgency+=clamp((oppCount-team.length)/4,0,.7);
+  if(i===7&&highestTeamId&&(d.teams?.[highestTeamId]||[]).length>=team.length-1)urgency+=.3;
+  reason="+1 Pokémon";
+ }else if(goal==="sameType"){
+  const ordered=Object.keys(own).sort((a,b)=>own[b]-own[a]||a.localeCompare(b));
+  const target=ordered[0]||types[0];
+  const gain=Math.max(bestType(own),...types.map(t=>(own[t]||0)+1))-bestType(own);
+  score=team.length?(types.includes(target)?1.2:gain?.8:.08):1;
+  if(i===0||i===4)score=types.includes(target)?1.4:.04;
+  if(i===2)score*=types.length===2?1.3:.85;
+  if(i===5&&gain)score*=1.25;
+  if(i===7&&highestTeamId)score*=1.2;
+  urgency+=clamp((oppMono-bestType(own))/5,0,.6)*progress;
+  reason="Typ "+target+" · +"+gain;
+ }else{
+  score=fresh/1.5;
+  if(!fresh)return {bid:0,score:0,reason:"Keine neuen Typen"};
+  if(i===1||i===6)score*=types.some(t=>!own[t]&&["ice","dragon","ghost","steel","fairy"].includes(t))?1.25:1;
+  if(i===2)score*=fresh===2?1.3:.65;
+  if(i===3)score*=Object.keys(own).length>=10?1.35:1;
+  if(i===5&&highestTeamId)score*=1.15;
+  urgency+=clamp((oppDiverse-Object.keys(own).length)/8,0,.6)*progress;
+  reason="+"+fresh+" neue Typen";
+ }
+ const diff=bot.difficulty||"normal",skill={easy:.72,normal:.9,hard:1,veryhard:1.04,chaos:.65+rng()*.7}[diff]||1;
+ if(score<=.08)return {bid:0,score,reason};
+ const phase=profile[1]*(1-progress)+progress*(i===7&&goal==="bst"||i===4&&goal==="count"?1.5:1.15);
+ const unit=Math.min(budget/expected,market*1.35);
+ let cap=Math.min(budget-reserve,Math.max(100,unit*score*profile[0]*phase*urgency*skill));
+ if(goal==="lowBst"&&team.length<lowLimits(s).min&&expected<=1.5)cap=budget-reserve;
+ if(goal!=="lowBst"&&remaining===1)cap=budget;
+ cap=Math.floor(cap/100)*100;
+ const next=highestBid+100;
+ if(cap<next||(!blind&&rng()>clamp(profile[3]+progress*.15+(diff==="easy"?-.2:0),.1,1)))return {bid:0,score,cap,reason};
+ const amount=blind?cap:Math.min(cap,highestBid+Math.max(100,Math.floor((cap-highestBid)*profile[2]/100)*100));
+ return {bid:amount,score,cap,reason};
+}
