@@ -15,6 +15,7 @@ export const DEFAULT_HOTKEYS = {
     goLobby: "Shift+L",
     goBack: "Backspace",
     openTeamCompare: "C",
+    openBotGuide: "B",
   },
 
   draft: {
@@ -271,6 +272,7 @@ export function labelHotkey(scope, key) {
       goLobby: "Zur Lobby",
       goBack: "Zurück",
       openTeamCompare: "Team-Rechner öffnen",
+      openBotGuide: "Bot-Lexikon öffnen/schließen",
     },
     draft: {
       bidSubmit: "Gebot bestätigen",
