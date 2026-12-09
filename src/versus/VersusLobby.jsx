@@ -1,5 +1,5 @@
 import {friendlyError} from "../utils/friendlyError";
-import {PlayerAvatar} from "../components/GlobalPlayerProfile";
+import {PlayerAvatar,PlayerName} from "../components/GlobalPlayerProfile";
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
@@ -320,7 +320,7 @@ export default function VersusLobby() {
                     >
                       <div className="versus-lobby-player-info">
                         <strong style={{display:"flex",alignItems:"center",gap:8}}>
-                          <PlayerAvatar avatar={p.avatar} name={p.displayName}/>{p.displayName}
+                          <PlayerAvatar avatar={p.avatar} name={p.displayName}/><PlayerName avatar={p.avatar} name={p.displayName}/>
                           {isMe ? " (du)" : ""}
                         </strong>
 
