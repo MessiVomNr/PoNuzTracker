@@ -39,24 +39,6 @@ export const app = hasConfig
 export const auth = app ? getAuth(app) : null;
 export const db = app ? getFirestore(app) : null;
 
-function hintForApiKeyError(err) {
-  const msg = String(err?.message || err || "");
-  // häufiges Problem: API Key ist per HTTP Referrer eingeschränkt
-  // oder falscher Key / falsches Projekt / PWA Cache
-  if (msg.includes("auth/api-key-not-valid") || msg.includes("api-key-not-valid")) {
-    return (
-      "Firebase meldet: api-key-not-valid.\n" +
-      "Das passiert typischerweise durch:\n" +
-      "1) API-Key ist in Google Cloud 'Credentials' per HTTP-Referrer eingeschränkt (localhost nicht erlaubt).\n" +
-      "   -> Erlaube: http://localhost:3000/* (und ggf. http://127.0.0.1:3000/*) oder setze Restriktion testweise auf 'None'.\n" +
-      "2) Key gehört zu einer anderen Firebase-App / anderem Projekt als projectId.\n" +
-      "3) PWA/ServiceWorker Cache liefert alte Builds.\n" +
-      "   -> Chrome: DevTools > Application > Service Workers > Unregister + Clear storage.\n"
-    );
-  }
-  return "";
-}
-
 /**
  * Stellt sicher, dass Firebase bereit ist und die Config geladen wurde.
  */
@@ -70,17 +52,14 @@ export function assertFirebaseReady() {
  * Stellt sicher, dass ein Auth-User existiert (Anonymous).
  * WICHTIG: In Firebase Console muss 'Authentication -> Anonymous' aktiviert sein.
  */
+let authPending=null;
 export async function ensureAnonAuth() {
-  assertFirebaseReady();
-
-  if (auth.currentUser) return auth.currentUser;
-
-  try {
-    const cred = await signInAnonymously(auth);
-    return cred.user;
-  } catch (err) {
-    const extra = hintForApiKeyError(err);
-    console.warn("[Firebase] Anmeldung",err,extra);
-    throw new Error(friendlyError(err,"Die Online-Anmeldung ist fehlgeschlagen."));
-  }
+ assertFirebaseReady();
+ if(auth.currentUser)return auth.currentUser;
+ if(!authPending)authPending=(async()=>{
+   try{await auth.authStateReady();return auth.currentUser||(await signInAnonymously(auth)).user;}
+   catch(err){console.warn("[Firebase] Anmeldung",err);throw new Error(friendlyError(err,"Die Online-Anmeldung ist fehlgeschlagen."));}
+   finally{authPending=null;}
+ })();
+ return authPending;
 }
