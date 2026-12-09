@@ -32,3 +32,5 @@ body .pnt-bot-guide input.pnt-bot-guide-search{width:100%;padding:11px 12px;bord
 .pnt-bot-guide-note{background:#102039;border:1px solid #3c6174;border-radius:12px;padding:13px;margin:16px 0 0}
 .pnt-bot-guide footer{display:flex;justify-content:flex-end;padding:12px 22px;border-top:1px solid #354c65}
 @media(max-width:600px){.pnt-bot-guide-header,.pnt-bot-guide-body,.pnt-bot-guide footer{padding:12px}.pnt-bot-guide-grid,.pnt-bot-guide-intro{grid-template-columns:1fr}.pnt-bot-guide-header h2{font-size:19px}}
+
+.pnt-bot-guide-intro{grid-template-columns:repeat(3,minmax(0,1fr))}.pnt-bot-guide-tabs{flex-wrap:wrap}.pnt-bot-guide-tabs button{min-width:120px}@media(max-width:600px){.pnt-bot-guide-intro{grid-template-columns:1fr}}
