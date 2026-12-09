@@ -1,3 +1,4 @@
+import {getPlayerProfile,validAvatar} from "../utils/playerProfile";
 // src/duo/duoService.js
 import { db, ensureAnonAuth } from "../firebase";
 import {
@@ -49,7 +50,7 @@ function defaultSave({ edition = "Rot", linkMode = "duo", title = "" } = {}) {
   };
 }
 
-export async function createDuoRoom({ displayName, edition, linkMode, title }) {
+export async function createDuoRoom({ displayName, edition, linkMode, title, avatar }) {
   if (!db) throw new Error("Firestore (db) ist null. Prüfe Firebase ENV / Config.");
   const user = await ensureAnonAuth();
 
@@ -59,6 +60,7 @@ export async function createDuoRoom({ displayName, edition, linkMode, title }) {
   const player = {
     uid: user.uid,
     displayName: normalizeName(displayName),
+    avatar:validAvatar(avatar??getPlayerProfile().avatar),
     joinedAtMs: nowMs(),
 
     // ✅ Presence initial
@@ -82,7 +84,7 @@ export async function createDuoRoom({ displayName, edition, linkMode, title }) {
   return { roomId };
 }
 
-export async function joinDuoRoom(roomId, { displayName }) {
+export async function joinDuoRoom(roomId, { displayName,avatar }) {
   if (!db) throw new Error("Firestore (db) ist null. Prüfe Firebase ENV / Config.");
   const user = await ensureAnonAuth();
 
@@ -96,6 +98,7 @@ export async function joinDuoRoom(roomId, { displayName }) {
   const player = {
     uid: user.uid,
     displayName: normalizeName(displayName),
+    avatar:validAvatar(avatar??getPlayerProfile().avatar),
     joinedAtMs: nowMs(),
 
     // ✅ Presence beim Join
