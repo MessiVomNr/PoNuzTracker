@@ -140,8 +140,9 @@ export async function updateDuoSave(roomId, patch) {
     if (!snap.exists()) throw new Error("Room nicht gefunden.");
     const data = snap.data();
     const save = data.save || {};
+    const resolvedPatch = typeof patch === "function" ? patch(save) : patch;
     tx.update(ref, {
-      save: { ...save, ...(patch || {}) },
+      save: { ...save, ...(resolvedPatch || {}) },
       updatedAt: serverTimestamp(),
       updatedAtMs: nowMs(),
     });
