@@ -1,6 +1,6 @@
 // Persistent counters use player slot IDs (p1, p2, ...), not display names.
 export function readSinnerCounts(row){
- const count=v=>Math.max(0,Math.floor(Number(v)||0));
+ const count=v=>Number.isFinite(Number(v))?Math.max(0,Math.floor(Number(v))):0;
  return {...(row||{}),escaped:count(row?.escaped),fainted:count(row?.fainted),runsLost:count(row?.runsLost)};
 }
 export function archiveEncounterRun(save,expectedRunCounter,culprit,validSlots){
