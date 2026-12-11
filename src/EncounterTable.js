@@ -937,6 +937,7 @@ const saveSlotName = async () => {
   const [confirmBusy,setConfirmBusy]=useState(false);
   const [confirmError,setConfirmError]=useState("");
   const confirmLock=useRef(false);
+  const confirmRunCounter=useRef(0);
   const [slotNameModal, setSlotNameModal] = useState({
   open: false,
   index: null,
@@ -1201,7 +1202,7 @@ useEffect(() => {
    setConfirmError("");setRunCulprit("");setConfirmModal("reset");
  };
  const handleClearListOnly = () => {
-   setConfirmError("");setRunCulprit("");setConfirmModal("clear");
+   confirmRunCounter.current=Number(runCounter||0);setConfirmError("");setRunCulprit("");setConfirmModal("clear");
  };
  const closeConfirm=()=>{if(!confirmLock.current)setConfirmModal(null);};
  const confirmAction = async () => {
@@ -1210,7 +1211,7 @@ useEffect(() => {
    try{
      const calculate=save=>confirmModal==="reset"
        ? {encounters:{},globalSinnerStats:{},runCounter:0}
-       : archiveEncounterRun(save,Number(runCounter||0),runCulprit,sinnerOptions.map(opt=>opt.key));
+       : archiveEncounterRun(save,confirmRunCounter.current,runCulprit,sinnerOptions.map(opt=>opt.key));
      let patch;
      if(isDuo){
        await patchDuoSave(save=>{patch=calculate(save);return patch;});
