@@ -1,5 +1,6 @@
 // src/EncounterTable.jsx (oder wo deine EncounterTable aktuell liegt)
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
+import {readSinnerCounts,archiveEncounterRun} from "./utils/encounterRunStats";
 import { useNavigate } from "react-router-dom";
 import CreatableSelect from "react-select/creatable";
 import { versionToPokedex } from "./data/versionToPokedex";
@@ -932,6 +933,10 @@ const saveSlotName = async () => {
   // ===== Encounters state =====
   const [encounters, setEncounters] = useState(() => currentSave?.encounters || {});
   const [confirmModal, setConfirmModal] = useState(null);
+  const [runCulprit,setRunCulprit]=useState("");
+  const [confirmBusy,setConfirmBusy]=useState(false);
+  const [confirmError,setConfirmError]=useState("");
+  const confirmLock=useRef(false);
   const [slotNameModal, setSlotNameModal] = useState({
   open: false,
   index: null,
@@ -1063,10 +1068,7 @@ useEffect(() => {
 
     sinnerOptions.forEach((opt) => {
       const saved = globalSinnerStats?.[opt.key] || {};
-      nextStats[opt.key] = {
-        escaped: Number(saved.escaped || 0),
-        fainted: Number(saved.fainted || 0),
-      };
+      nextStats[opt.key] = readSinnerCounts(saved);
     });
 
     setEditStatsModal({
@@ -1093,6 +1095,7 @@ useEffect(() => {
       cleanedStats[opt.key] = {
         escaped: Math.max(0, Number(row.escaped || 0)),
         fainted: Math.max(0, Number(row.fainted || 0)),
+        runsLost: readSinnerCounts(row).runsLost,
       };
     });
 
@@ -1120,6 +1123,7 @@ useEffect(() => {
       label: opt.label,
       escaped: Number(saved.escaped || 0),
       fainted: Number(saved.fainted || 0),
+      runsLost: readSinnerCounts(saved).runsLost,
     };
   }
 
@@ -1193,66 +1197,37 @@ useEffect(() => {
     }
   };
 
- const handleReset = async () => {
-  setConfirmModal("reset");
-};
-
-  const handleClearListOnly = async () => {
-  setConfirmModal("clear");
-};
-const confirmAction = async () => {
-  if (confirmModal === "reset") {
-    setEncounters({});
-    setGlobalSinnerStats({});
-    setRunCounter(0);
-
-    try {
-      await persistEncounters({});
-      await persistMetaStats({
-        updatedStats: {},
-        updatedRunCounter: 0,
-      });
-    } catch (e) {
-      console.error(e);
-    }
-  }
-
-  if (confirmModal === "clear") {
-    const nextTotals = { ...(globalSinnerStats || {}) };
-
-    Object.values(encounters || {}).forEach((row) => {
-      if (!row) return;
-      const status = row.status || "";
-      const sinnerKey = (row.sinner || "").trim();
-      if (!sinnerKey) return;
-
-      if (!nextTotals[sinnerKey]) {
-        nextTotals[sinnerKey] = { escaped: 0, fainted: 0 };
-      }
-
-      if (status === "Entkommen") nextTotals[sinnerKey].escaped += 1;
-      if (status === "Besiegt") nextTotals[sinnerKey].fainted += 1;
-    });
-
-    const nextRunCounter = Number(runCounter || 0) + 1;
-
-    setGlobalSinnerStats(nextTotals);
-    setRunCounter(nextRunCounter);
-    setEncounters({});
-
-    try {
-      await persistEncounters({});
-      await persistMetaStats({
-        updatedStats: nextTotals,
-        updatedRunCounter: nextRunCounter,
-      });
-    } catch (e) {
-      console.error(e);
-    }
-  }
-
-  setConfirmModal(null);
-};
+ const handleReset = () => {
+   setConfirmError("");setRunCulprit("");setConfirmModal("reset");
+ };
+ const handleClearListOnly = () => {
+   setConfirmError("");setRunCulprit("");setConfirmModal("clear");
+ };
+ const closeConfirm=()=>{if(!confirmLock.current)setConfirmModal(null);};
+ const confirmAction = async () => {
+   if(confirmLock.current||!confirmModal)return;
+   confirmLock.current=true;setConfirmBusy(true);setConfirmError("");
+   try{
+     const calculate=save=>confirmModal==="reset"
+       ? {encounters:{},globalSinnerStats:{},runCounter:0}
+       : archiveEncounterRun(save,Number(runCounter||0),runCulprit,sinnerOptions.map(opt=>opt.key));
+     let patch;
+     if(isDuo){
+       await patchDuoSave(save=>{patch=calculate(save);return patch;});
+     }else{
+       const latest=JSON.parse(localStorage.getItem("savegames")||"{}");
+       if(!activeSave||!latest[activeSave])throw Error("Kein aktiver Spielstand.");
+       patch=calculate(latest[activeSave]);
+       latest[activeSave]={...latest[activeSave],...patch};
+       localStorage.setItem("savegames",JSON.stringify(latest));
+     }
+     setGlobalSinnerStats(patch.globalSinnerStats);
+     setRunCounter(patch.runCounter);
+     setEncounters(patch.encounters);
+     setConfirmModal(null);
+   }catch(e){setConfirmError(e?.message||"Der Run konnte nicht gespeichert werden.");}
+   finally{confirmLock.current=false;setConfirmBusy(false);}
+ };
 
   // Duplicate-Check bleibt auf Basis-Pokémon (Name) – Mega ist nur Anzeige/Form.
   const familyStatusByName = useMemo(() => {
@@ -2014,6 +1989,7 @@ const usedFossilsBySlot = useMemo(() => {
                     </span>
                   </span>
                 </div>
+                 <div style={{fontSize:12,marginTop:6,color:"#ffb7a5"}}>Runs an die Wand gefahren: <b>{s.runsLost}</b></div>
               </div>
             ))}
           </div>
@@ -2356,7 +2332,7 @@ const dexId = selected ? nameToDexId.get(selected) : null;
 
       {confirmModal && (
         <div
-          onClick={() => setConfirmModal(null)}
+          onClick={closeConfirm}
           style={{
             position: "fixed",
             inset: 0,
@@ -2394,13 +2370,15 @@ const dexId = selected ? nameToDexId.get(selected) : null;
               <p style={{ margin: 0, color: "rgba(255,255,255,0.9)", lineHeight: 1.5 }}>
                 {confirmModal === "reset"
                   ? "Alle Daten werden gelöscht, inklusive der gesamten Sündiger-Zahlen."
-                  : "Nur die Encounter-Liste wird geleert. Die gesamten Sündiger-Zahlen bleiben erhalten."}
+                  : "Die Encounter-Liste wird geleert, der Run-Counter erhöht und die bisherigen Sünden-Zahlen bleiben erhalten."}
               </p>
+               {confirmModal==="clear"&&<label style={{display:"grid",gap:8,marginTop:16,fontSize:14,fontWeight:750}}>Wer hat den Run an die Wand gefahren?<select value={runCulprit} onChange={e=>setRunCulprit(e.target.value)} disabled={confirmBusy} style={{width:"100%",padding:10,borderRadius:9,border:"1px solid #53677e",background:"#142236",color:"#fff"}}><option value="">Kein verlorener Run / keine Zuordnung</option>{sinnerOptions.map(opt=><option key={opt.key} value={opt.key}>{opt.label}</option>)}</select></label>}
+               {confirmError&&<p role="alert" style={{color:"#ffb7a5",fontSize:13}}>{confirmError}</p>}
             </div>
 
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 22 }}>
               <button
-                onClick={() => setConfirmModal(null)}
+                onClick={closeConfirm} disabled={confirmBusy}
                 style={{
                   padding: "10px 14px",
                   borderRadius: 12,
@@ -2415,7 +2393,7 @@ const dexId = selected ? nameToDexId.get(selected) : null;
               </button>
 
               <button
-                onClick={confirmAction}
+                onClick={confirmAction} disabled={confirmBusy}
                 style={{
                   padding: "10px 14px",
                   borderRadius: 12,
@@ -2425,9 +2403,7 @@ const dexId = selected ? nameToDexId.get(selected) : null;
                   cursor: "pointer",
                   fontWeight: 900,
                 }}
-              >
-                Bestätigen
-              </button>
+              >{confirmBusy?"Speichern …":"Bestätigen"}</button>
             </div>
           </div>
         </div>
@@ -2453,6 +2429,7 @@ const dexId = selected ? nameToDexId.get(selected) : null;
             style={{
               width: "520px",
               maxWidth: "94vw",
+              maxHeight:"90dvh",overflowY:"auto",
               borderRadius: 18,
               border: "1px solid rgba(255,255,255,0.16)",
               background: "#111827",
@@ -2488,7 +2465,7 @@ const dexId = selected ? nameToDexId.get(selected) : null;
 
             <div style={{ display: "grid", gap: 12, marginTop: 4 }}>
               {sinnerOptions.map((opt) => {
-                const row = editStatsModal.sinnerStats?.[opt.key] || { escaped: 0, fainted: 0 };
+                const row = editStatsModal.sinnerStats?.[opt.key] || { escaped: 0, fainted: 0, runsLost: 0 };
 
                 return (
                   <div
@@ -2574,6 +2551,7 @@ const dexId = selected ? nameToDexId.get(selected) : null;
                           style={modalNumberInput}
                         />
                       </div>
+                      <label style={{display:"grid",gap:6,gridColumn:"1 / -1",fontSize:13,color:"#ffb7a5"}}>Runs an die Wand gefahren<input type="number" min="0" step="1" value={row.runsLost??0} style={modalNumberInput} onChange={e=>setEditStatsModal(prev=>({...prev,sinnerStats:{...prev.sinnerStats,[opt.key]:{...prev.sinnerStats[opt.key],runsLost:e.target.value}}}))}/></label>
                     </div>
                   </div>
                 );
