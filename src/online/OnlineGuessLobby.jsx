@@ -1,3 +1,5 @@
+import {PlayerAvatar,PlayerName} from "../components/GlobalPlayerProfile";
+import {friendlyError} from "../utils/friendlyError";
 import { GenerationStarter } from "../games/GenerationFilter";
 // src/online/OnlineGuessLobby.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -191,7 +193,7 @@ export default function OnlineGuessLobby() {
         console.error(error);
 
         if (mounted) {
-          setErrorText(error?.message || "Firebase-Anmeldung fehlgeschlagen.");
+          setErrorText(friendlyError(error,"Firebase-Anmeldung fehlgeschlagen."));
         }
       }
     }
@@ -277,7 +279,7 @@ export default function OnlineGuessLobby() {
       await setOnlineGuessReady(cleanRoomCode, !currentPlayer.ready);
     } catch (error) {
       console.error(error);
-      setErrorText(error?.message || "Bereit-Status konnte nicht geändert werden.");
+      setErrorText(friendlyError(error,"Bereit-Status konnte nicht geändert werden."));
     }
   }
 
@@ -286,7 +288,7 @@ export default function OnlineGuessLobby() {
       await kickOnlineGuessPlayer(cleanRoomCode, playerUid);
     } catch (error) {
       console.error(error);
-      setErrorText(error?.message || "Spieler konnte nicht gekickt werden.");
+      setErrorText(friendlyError(error,"Spieler konnte nicht gekickt werden."));
     }
   }
 
@@ -295,7 +297,7 @@ export default function OnlineGuessLobby() {
       await transferOnlineGuessHost(cleanRoomCode, playerUid);
     } catch (error) {
       console.error(error);
-      setErrorText(error?.message || "Host konnte nicht übertragen werden.");
+      setErrorText(friendlyError(error,"Host konnte nicht übertragen werden."));
     }
   }
 
@@ -309,7 +311,7 @@ export default function OnlineGuessLobby() {
       navigate("/games/pokemon-guess/online");
     } catch (error) {
       console.error(error);
-      setErrorText(error?.message || "Lobby konnte nicht geschlossen werden.");
+      setErrorText(friendlyError(error,"Lobby konnte nicht geschlossen werden."));
     }
   }
 
@@ -334,7 +336,7 @@ export default function OnlineGuessLobby() {
       await updateOnlineGuessSettings(cleanRoomCode, patch);
     } catch (error) {
       console.error(error);
-      setErrorText(error?.message || "Einstellung konnte nicht gespeichert werden.");
+      setErrorText(friendlyError(error,"Einstellung konnte nicht gespeichert werden."));
     }
   }
 
@@ -398,7 +400,7 @@ export default function OnlineGuessLobby() {
       navigate(`/games/pokemon-guess/online/${cleanRoomCode}/game`);
     } catch (error) {
       console.error(error);
-      setErrorText(error?.message || "Spiel konnte nicht gestartet werden.");
+      setErrorText(friendlyError(error,"Spiel konnte nicht gestartet werden."));
     } finally {
       setLoadingText("");
     }
@@ -524,7 +526,7 @@ export default function OnlineGuessLobby() {
                   >
                     <div className="online-lobby-player-main">
                       <div>
-                        <strong>{getPlayerName(player)}</strong>
+                        <strong style={{display:"flex",alignItems:"center",gap:8}}><PlayerAvatar avatar={player.avatar} name={getPlayerName(player)}/><PlayerName avatar={player.avatar} name={getPlayerName(player)}/></strong>
                         <span>
                           {playerUid === room?.hostId ? "Host" : "Spieler"}
                           {playerUid === myUid ? " · Du" : ""}

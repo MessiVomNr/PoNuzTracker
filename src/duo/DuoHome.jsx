@@ -1,3 +1,5 @@
+import {defaultPlayerName,getPlayerProfile} from "../utils/playerProfile";
+import {friendlyError} from "../utils/friendlyError";
 // src/duo/DuoHome.jsx
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -107,7 +109,9 @@ export default function DuoHome() {
   const nav = useNavigate();
 
   // ✅ Name merken
-  const [name, setName] = useState(() => localStorage.getItem("duoPlayerName") || "Spieler");
+  const [name, setName] = useState(()=>defaultPlayerName());
+ useEffect(()=>{const refresh=()=>{setName(defaultPlayerName());};window.addEventListener("pnt-profile-changed",refresh);return()=>window.removeEventListener("pnt-profile-changed",refresh);},[]);
+
 
   const [roomTitle, setRoomTitle] = useState("");
   const [mode, setMode] = useState("duo");
@@ -162,6 +166,7 @@ export default function DuoHome() {
 
       const res = await createDuoRoom({
         displayName,
+        avatar:getPlayerProfile().avatar,
         edition,
         linkMode: mode,
         title: (roomTitle || "").trim(),
@@ -179,7 +184,7 @@ export default function DuoHome() {
 
       nav("/table");
     } catch (e) {
-      setErr(e?.message || String(e));
+      setErr(friendlyError(e));
     }
   }
 

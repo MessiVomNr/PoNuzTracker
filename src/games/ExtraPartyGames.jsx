@@ -1,3 +1,6 @@
+import {PlayerAvatar,PlayerName} from "../components/GlobalPlayerProfile";
+import {defaultPlayerName,roomAvatar} from "../utils/playerProfile";
+import {friendlyError} from "../utils/friendlyError";
 import React,{useEffect,useLayoutEffect,useRef,useState} from "react";
 import {useNavigate} from "react-router-dom";
 import {doc,onSnapshot,runTransaction} from "firebase/firestore";
@@ -44,7 +47,7 @@ function Grid({s,side,own,placing,onCell,vertical,enabled,onMove,selectedShip,on
  </button>;})}</div>;
 }
 export default function ExtraPartyGames({kind}){
- const nav=useNavigate(),[mode,setMode]=useState("online"),[gens,setGens]=useState(GENS),[n,setN]=useState(kind==="imposter"?4:2),[names,setNames]=useState(Array(8).fill("")),[cfg,setCfg]=useState(()=>({...defaults,jokers:{...defaults.jokers}}));
+ const nav=useNavigate(),[mode,setMode]=useState("online"),[gens,setGens]=useState(GENS),[n,setN]=useState(kind==="imposter"?4:2),[names,setNames]=useState(()=>[defaultPlayerName(),...Array(7).fill("")]),[cfg,setCfg]=useState(()=>({...defaults,jokers:{...defaults.jokers}}));
  const [room,setRoom]=useState(""),[uid,setUid]=useState(""),[record,setRecord]=useState(null),[code,setCode]=useState(""),[joinMode,setJoinMode]=useState(false),[copied,setCopied]=useState(false);
  const [local,setLocal]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[ready,setReady]=useState(false),[selected,setSelected]=useState(-1),[lie,setLie]=useState(false),[claim,setClaim]=useState(""),[actor,setActor]=useState(0),[vertical,setVertical]=useState(0),[joker,setJoker]=useState("randomDelete"),[target,setTarget]=useState(0),[targetIndex,setTargetIndex]=useState(0);
  const [message,setMessage]=useState(""),[showRole,setShowRole]=useState(false);
@@ -52,7 +55,9 @@ export default function ExtraPartyGames({kind}){
  const lock=useRef(false);
  const online=mode==="online",bot=mode==="bot",count=bot||kind==="ships"?2:n;
  const s=online?record?.gameJson?JSON.parse(record.gameJson):null:local;
- const my=online?(record?.players||[]).indexOf(uid):0,host=!online||my===0;
+ 
+ useEffect(()=>{const refresh=()=>{if(!s&&!room)setNames(old=>old.map((n,i)=>i===0?defaultPlayerName():n));};window.addEventListener("pnt-profile-changed",refresh);return()=>window.removeEventListener("pnt-profile-changed",refresh);},[s,room]);
+const my=online?(record?.players||[]).indexOf(uid):0,host=!online||my===0;
  const players=online?record?.playerNames||[]:Array.from({length:count},(_,i)=>bot&&i===1?"Pokémon-Bot":cleanName(names[i],i));
  const name=i=>players[i]||"Spieler "+(i+1);
  const setOption=(k,v)=>setCfg(c=>({...c,[k]:v}));
@@ -61,10 +66,10 @@ export default function ExtraPartyGames({kind}){
  const localSteal=s?.phase==="steal"?Array.from({length:currentCount},(_,i)=>i).find(i=>i!==s.rejectedBy&&!s.passes.includes(i)):null;
  const view=online?my:bot?0:kind==="imposter"&&["talk","vote"].includes(phase)?phase==="vote"?turn:actor:phase==="steal"?localSteal:turn;
  const canTurn=!!s&&view===turn&&(!bot||turn===0);
- useEffect(()=>{if(!room||!db)return;return onSnapshot(doc(db,"partyGameRooms",room),snap=>{if(snap.exists())setRecord(snap.data());else setError("Raum nicht gefunden.");},e=>setError(e.message));},[room]);
+ useEffect(()=>{if(!room||!db)return;return onSnapshot(doc(db,"partyGameRooms",room),snap=>{if(snap.exists())setRecord(snap.data());else setError("Raum nicht gefunden.");},e=>setError(friendlyError(e)));},[room]);
  useLayoutEffect(()=>{setReady(false);setSelected(-1);setLie(false);setClaim("");setShowRole(false);setSelectedShip(-1);},[turn,phase,s?.round,room]);
  useEffect(()=>{if(!bot||!local||local.phase==="finished")return;const timer=setTimeout(()=>setLocal(old=>old===local?botBluff(old):old),1100);return()=>clearTimeout(timer);},[bot,local]);
- async function guard(fn){if(lock.current)return;lock.current=true;setBusy(true);setError("");try{await fn();}catch(e){setError(e.message||"Aktion fehlgeschlagen.");}finally{lock.current=false;setBusy(false);}}
+ async function guard(fn){if(lock.current)return;lock.current=true;setBusy(true);setError("");try{await fn();}catch(e){setError(friendlyError(e,"Aktion fehlgeschlagen."));}finally{lock.current=false;setBusy(false);}}
  async function build(config,generations,num,previous){
  if(kind==="bluff"){if(!Number.isInteger(config.target)||config.target<10||config.target>1000)throw Error("Zielpunkte: 10 bis 1000 eingeben.");return createBluff(await loadCards(sampleIds(generations,num*config.handSize+24)),num,config);}
  if(kind==="imposter")return previous?createImposter(previous.ids,num,config,previous.round+1,previous.scores):createImposter(sampleIds(generations,Math.min(50,Math.max(1,config.offers))),num,config);
@@ -77,8 +82,8 @@ export default function ExtraPartyGames({kind}){
  if(!/^[A-Z0-9]{8}$/.test(key))throw Error("Bitte achtstelligen Raumcode eingeben.");
  const ref=doc(db,"partyGameRooms",key);
  await runTransaction(db,async tx=>{const snap=await tx.get(ref);
- if(join){if(!snap.exists())throw Error("Raum nicht gefunden.");const d=snap.data();if(d.kind!==kind||d.version!==2)throw Error("Falscher Spieltyp oder alte Raumversion.");if(d.players.includes(user.uid))return;if(d.gameJson||d.players.length>=d.playerCount)throw Error("Raum ist voll oder bereits gestartet.");tx.update(ref,{players:[...d.players,user.uid],playerNames:[...d.playerNames,cleanName(names[0],d.players.length)]});}
- else{if(snap.exists())throw Error("Code belegt. Erneut versuchen.");tx.set(ref,{kind,version:2,players:[user.uid],playerNames:[cleanName(names[0],0)],playerCount:count,config:cfg,gens,gameJson:null,rev:0,createdAt:Date.now()});}
+ if(join){if(!snap.exists())throw Error("Raum nicht gefunden.");const d=snap.data();if(d.kind!==kind||d.version!==2)throw Error("Falscher Spieltyp oder alte Raumversion.");if(d.players.includes(user.uid))return;if(d.gameJson||d.players.length>=d.playerCount)throw Error("Raum ist voll oder bereits gestartet.");tx.update(ref,{players:[...d.players,user.uid],playerNames:[...d.playerNames,cleanName(names[0],d.players.length)],playerAvatars:{...(d.playerAvatars||{}),[d.players.length]:roomAvatar()}});}
+ else{if(snap.exists())throw Error("Code belegt. Erneut versuchen.");tx.set(ref,{kind,version:2,players:[user.uid],playerNames:[cleanName(names[0],0)],playerAvatars:{0:roomAvatar()},playerCount:count,config:cfg,gens,gameJson:null,rev:0,createdAt:Date.now()});}
  });setUid(user.uid);setRoom(key);
  });}
  function start(nextRound=false){guard(async()=>{
@@ -117,13 +122,13 @@ export default function ExtraPartyGames({kind}){
  <header className="party-compact-header"><button className="compact-back" onClick={()=>s||room?exit():nav("/games")}>← Zurück</button><h1>{EXTRA_GAMES[kind][0]}</h1></header>
  {error&&<p className="party-error" role="alert">{error}</p>}
  {room&&<div className="party-room-copy party-room"><span>Raumcode: <strong>{room}</strong> · {record?.players.length||0}/{record?.playerCount||count}</span><button onClick={copy}>{copied?"Kopiert":"Code kopieren"}</button></div>}
- {!s?room?<div className="extra-result"><h2>Lobby</h2><div className="extra-scores">{players.map((v,i)=><div key={i}>{v}{i===0?" · Host":""}</div>)}</div><p>{record?.players.length===record?.playerCount?"Alle Spieler verbunden":"Warte auf Mitspieler …"}</p>{host&&<button className="party-primary" disabled={busy||!record||record.players.length!==record.playerCount} onClick={()=>start()}>Spiel starten</button>}</div>:form:s.phase==="finished"?<div className="extra-result extra-reveal"><h2>{kind==="imposter"?(s.event.spyWins?"Imposter gewinnt!":"Innocents gewinnen!"):(winners.length>1?"Unentschieden: ":"Gewinner: ")+winners.map(name).join(" & ")}</h2>
+ {!s?room?<div className="extra-result"><h2>Lobby</h2><div className="extra-scores">{players.map((v,i)=><div key={i}><PlayerAvatar avatar={record?.playerAvatars?.[i]} name={v} size={28}/> <PlayerName avatar={record?.playerAvatars?.[i]} name={v}/>{i===0?" · Host":""}</div>)}</div><p>{record?.players.length===record?.playerCount?"Alle Spieler verbunden":"Warte auf Mitspieler …"}</p>{host&&<button className="party-primary" disabled={busy||!record||record.players.length!==record.playerCount} onClick={()=>start()}>Spiel starten</button>}</div>:form:s.phase==="finished"?<div className="extra-result extra-reveal"><h2>{kind==="imposter"?(s.event.spyWins?"Imposter gewinnt!":"Innocents gewinnen!"):(winners.length>1?"Unentschieden: ":"Gewinner: ")+winners.map(name).join(" & ")}</h2>
  {kind==="imposter"&&<><Card p={{id:s.id}} bare/><p>Imposter: {name(s.spy)} · Runde {s.round}</p><div className="extra-chat-log">{(s.messages||[]).map((m,k)=><p key={k}><b>{name(m.player)}:</b> {m.text}</p>)}</div></>}
  {scores&&<div className="extra-scores">{scores.map((v,i)=><div key={i}>{name(i)} · {v} {s.teams?"BST":"Punkte"}</div>)}</div>}
  {s.teams&&s.event?.card&&<p className="roulette-reveal">Letztes Pokémon: {nameOf(s.event.card.id)} · {s.event.card.bst} BST</p>}
  {s.teams&&<div className="extra-teams">{s.teams.map((team,i)=><div key={i}><strong>{name(i)}</strong><div className="extra-card-grid">{team.map((p,j)=><Card key={j} p={p}/>)}</div></div>)}</div>}
  {host?<button className="party-primary" disabled={busy} onClick={()=>start(kind==="imposter")}>{kind==="imposter"?"Nächste Runde":"Revanche"}</button>:<p>Warte auf den Host.</p>} <button onClick={exit}>{online?"Raum verlassen":"Einstellungen"}</button></div>:<>
- <div className="extra-scores">{Array.from({length:currentCount},(_,i)=><div key={i} className={s.turn===i?"active":""}>{name(i)}{kind==="bluff"?" · "+s.hands[i].length+" Karten · "+s.scores[i]+" Pkt.":s.teams?" · "+s.teams[i].length+"/"+config.slots+(config.visibility==="full"?" · "+scores[i]+" BST":""):scores?" · "+scores[i]+" Pkt.":""}</div>)}</div>
+ <div className="extra-scores">{Array.from({length:currentCount},(_,i)=><div key={i} className={s.turn===i?"active":""}><PlayerAvatar avatar={online?record?.playerAvatars?.[i]:i===0?roomAvatar():25} name={name(i)} size={28}/> <PlayerName avatar={online?record?.playerAvatars?.[i]:i===0?roomAvatar():25} name={name(i)}/>{kind==="bluff"?" · "+s.hands[i].length+" Karten · "+s.scores[i]+" Pkt.":s.teams?" · "+s.teams[i].length+"/"+config.slots+(config.visibility==="full"?" · "+scores[i]+" BST":""):scores?" · "+scores[i]+" Pkt.":""}</div>)}</div>
  {s.notice&&<p className="extra-notice" role="status">{s.notice}</p>}
  {kind==="bluff"&&<><div className="extra-bluff-center"><div className="extra-card-back" key={s.pile}>{s.pile||"–"}</div><div><small>Behauptete BST · {s.last?name(s.last.player):"Neuer Stapel"}</small><h2>{s.last?.claim??"–"}</h2><p>{s.last&&s.last.claim<600?"Nächste BST muss höher sein":"Unter "+config.resetMax+" BST beginnen"} · Ziel: {config.target} Punkte</p></div></div>
  {phase==="reveal"?<div className={"extra-result extra-reveal "+(s.event.truth?"truth":"bluff")}><h2>{s.event.truth?"Wahrheit!":"Bluff aufgedeckt!"}</h2><Card p={s.event.card}/><p>Behauptet: {s.event.claim} BST · Tatsächlich: {s.event.card.bst} BST</p><p>{name(s.event.winner)} +{s.event.points} Punkte · {name(s.event.loser)} zieht 2 Karten und ist als Nächstes dran.</p><button className="party-primary" disabled={busy||online&&s.acks.includes(my)||bot&&s.acks.includes(0)} onClick={()=>action({type:"continue"},online?my:0)}>{(online||bot)&&s.acks.includes(online?my:0)?"Warte auf Mitspieler …":"Weiter"}</button></div>:<>

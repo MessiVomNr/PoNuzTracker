@@ -1,3 +1,4 @@
+import DraftBotGuide from "./versus/DraftBotGuide";
 import React, { useEffect } from "react";
 import { Routes, Route, useLocation } from "react-router-dom";
 import EncounterTable from "./EncounterTable";
@@ -15,6 +16,7 @@ import PokemonInfo from "./pages/PokemonInfo";
 import Pokedex from "./pages/Pokedex";
 import GlobalEscapeMenu from "./components/GlobalEscapeMenu";
 import GlobalMusic from "./components/GlobalMusic";
+import GlobalPlayerProfile from "./components/GlobalPlayerProfile";
 import MoveDex from "./pages/MoveDex";
 import MoveDetail from "./pages/MoveDetail";
 import TMStory from "./pages/TMStory";
@@ -79,6 +81,8 @@ function AppContent() {
     <>
       <GlobalEscapeMenu />
       <GlobalMusic />
+      <GlobalPlayerProfile />
+      <DraftBotGuide key={location.pathname} shortcutOnly defaultMode="side"/>
       <StarterThemeProvider key={location.pathname}>
       <Routes>
         <Route path="/" element={<HomeMode />} />

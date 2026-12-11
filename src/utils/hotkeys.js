@@ -15,17 +15,15 @@ export const DEFAULT_HOTKEYS = {
     goLobby: "Shift+L",
     goBack: "Backspace",
     openTeamCompare: "C",
+    openBotGuide: "B",
   },
 
   draft: {
     bidSubmit: "Enter",
+    quickBid100: "G",
     allIn: "O",
     plus100: "ArrowUp",
     minus100: "ArrowDown",
-    plus10: "Shift+ArrowUp",
-    minus10: "Shift+ArrowDown",
-    plus1: "Alt+ArrowUp",
-    minus1: "Alt+ArrowDown",
     togglePause: "P",
   },
 
@@ -220,7 +218,7 @@ export function loadHotkeys() {
     // merge defaults
     return {
       general: { ...DEFAULT_HOTKEYS.general, ...(parsed.general || {}) },
-      draft: { ...DEFAULT_HOTKEYS.draft, ...(parsed.draft || {}) },
+      draft: { ...DEFAULT_HOTKEYS.draft, ...Object.fromEntries(Object.entries(parsed.draft || {}).filter(([key]) => Object.prototype.hasOwnProperty.call(DEFAULT_HOTKEYS.draft,key))) },
       soullink: { ...DEFAULT_HOTKEYS.soullink, ...(parsed.soullink || {}) },
       games: { ...DEFAULT_HOTKEYS.games, ...(parsed.games || {}) },
     };
@@ -271,16 +269,14 @@ export function labelHotkey(scope, key) {
       goLobby: "Zur Lobby",
       goBack: "Zurück",
       openTeamCompare: "Team-Rechner öffnen",
+      openBotGuide: "Bot-Lexikon öffnen/schließen",
     },
     draft: {
       bidSubmit: "Gebot bestätigen",
+      quickBid100: "Direkt bieten: Höchstgebot +100 €",
       allIn: "All-In",
       plus100: "+100",
       minus100: "-100",
-      plus10: "+10",
-      minus10: "-10",
-      plus1: "+1",
-      minus1: "-1",
       togglePause: "Pause (Draft)",
     },
     soullink: {

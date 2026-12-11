@@ -1,0 +1,82 @@
+.pnt-avatar-circle{display:inline-flex;align-items:center;justify-content:center;flex:none;border:1px solid #6b89a5;border-radius:50%;overflow:hidden;box-sizing:border-box;vertical-align:middle}
+.pnt-avatar-circle img{display:block;width:88%;height:88%;object-fit:contain;max-width:none;max-height:none;filter:none;border:0;border-radius:0;margin:0;padding:0}
+body button.pnt-global-profile{position:fixed;top:max(10px,env(safe-area-inset-top));right:12px;z-index:90;display:flex;align-items:center;gap:8px;max-width:180px;padding:4px 12px 4px 4px;margin:0;background:#102139;color:#eef6ff;border:1px solid #456184;border-radius:999px;cursor:pointer;font:inherit;font-weight:800;box-shadow:0 6px 20px #0005}
+.pnt-global-profile>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pnt-profile-dialog{color:#eef6ff;background:#15243a;border:1px solid #456184;border-radius:18px;padding:0;width:min(760px,calc(100vw - 24px));max-height:90dvh;box-sizing:border-box;overflow:hidden;box-shadow:0 20px 70px #0009}
+.pnt-profile-dialog[open]{display:flex;flex-direction:column}
+.pnt-profile-dialog::backdrop{background:#020817b8;backdrop-filter:blur(4px)}
+.pnt-profile-dialog *{box-sizing:border-box}
+.pnt-profile-header,.pnt-profile-footer{padding:16px 20px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#15243a}
+.pnt-profile-header{border-bottom:1px solid #36506b}
+.pnt-profile-header h2{margin:0 0 4px;font-size:21px;text-shadow:none}
+.pnt-profile-header p,.pnt-profile-note{margin:0;color:#bacbe1;font-size:13px}
+.pnt-profile-scroll{overflow:auto;min-height:0;padding:16px 20px;overscroll-behavior:contain}
+.pnt-profile-dialog h3{margin:18px 0 10px;font-size:15px}
+.pnt-profile-preview{display:flex;align-items:center;gap:16px;padding:14px;background:#102139;border:1px solid #364b64;border-radius:12px}
+.pnt-profile-name{flex:1;min-width:0}
+.pnt-profile-name strong{display:block;font-size:20px;overflow-wrap:anywhere;margin-bottom:8px}
+.pnt-profile-name label{font-size:12px;color:#bacbe1}
+body .pnt-profile-dialog input:not([type=color]),body .pnt-profile-dialog select{display:block;min-width:0;width:100%;margin:4px 0 0;padding:9px 10px;height:40px;background:#0d192a;border:1px solid #4a627e;border-radius:8px;color:#eef6ff;font:inherit;font-size:14px}
+body .pnt-profile-dialog button{appearance:none;display:inline-flex;justify-content:center;align-items:center;gap:5px;margin:0;padding:9px 12px;min-width:0;min-height:0;background:#20354e;color:#eef6ff;border:1px solid #465f7b;border-radius:8px;box-shadow:none;transform:none;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+body .pnt-profile-dialog button:hover:not(:disabled){transform:none;background:#2e4866}
+body .pnt-profile-dialog button:focus-visible{outline:2px solid #94ddff;outline-offset:2px}
+body .pnt-profile-dialog button:disabled{opacity:.4;cursor:default}
+body .pnt-profile-dialog button[aria-pressed=true]{border-color:#65d997;background:#275742}
+.pnt-profile-tabs,.pnt-profile-filter,.pnt-profile-pages{display:flex;gap:8px;align-items:center}
+.pnt-profile-tabs button{flex:1}
+.pnt-profile-filter{margin:8px 0}
+.pnt-profile-filter input{flex:2}
+.pnt-profile-filter select{flex:1}
+.pnt-profile-count{font-size:12px;color:#b9c9dd;margin:8px 0}
+.pnt-profile-avatars{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:7px;align-items:stretch}
+body .pnt-profile-avatars button{display:flex;flex-direction:column;justify-content:center;gap:4px;padding:7px 3px;border-radius:10px;overflow:hidden;min-height:80px}
+.pnt-profile-avatars button>span:last-child{font-size:10px;line-height:1.15;max-width:100%;overflow-wrap:anywhere;text-align:center}
+.pnt-profile-pages{justify-content:space-between;margin:10px 0;font-size:12px}
+.pnt-profile-swatches{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+body .pnt-profile-swatches button{width:32px;height:32px;padding:0;border:2px solid #637990;border-radius:50%}
+body .pnt-profile-swatches button[aria-pressed=true]{outline:2px solid #65d997;outline-offset:2px}
+.pnt-profile-custom{display:flex;align-items:center;gap:6px;font-size:12px}
+.pnt-profile-custom input[type=color]{width:34px;height:32px;padding:2px;margin:0;border:1px solid #637990;border-radius:6px;background:transparent}
+.pnt-profile-note{margin-top:20px}
+.pnt-profile-footer{border-top:1px solid #36506b;flex-wrap:wrap}
+.pnt-profile-footer>div{display:flex;gap:8px;margin-left:auto}
+body .pnt-profile-dialog button.pnt-profile-save{background:#226e4b;border-color:#65d997}
+@media(max-width:600px){body button.pnt-global-profile{padding:3px;right:8px}.pnt-global-profile>span:last-child{display:none}.pnt-profile-header,.pnt-profile-footer,.pnt-profile-scroll{padding:12px}.pnt-profile-avatars{grid-template-columns:repeat(auto-fill,minmax(65px,1fr))}}
+
+/* Accordion, themed generation chips, landscape previews and color editor. */
+.pnt-profile-section{border:1px solid #36506b;border-radius:12px;margin:12px 0;overflow:hidden;background:#142238}
+body .pnt-profile-dialog button.pnt-section-toggle{width:100%;justify-content:space-between;border:0;border-radius:0;padding:13px 15px;background:#1a2c43;text-align:left}
+.pnt-section-toggle>span{display:flex;gap:8px;align-items:center;color:#b9c9dd;font-size:12px}
+.pnt-section-mini i{width:23px;height:23px;border:1px solid #7c91a7;border-radius:50%;display:inline-block}
+.pnt-section-body{padding:12px}
+.pnt-profile-filter{flex-direction:column;align-items:stretch}
+.pnt-gen-filter{display:flex;flex-wrap:wrap;gap:5px}
+body .pnt-gen-filter button{flex:1;min-width:32px;padding:7px 5px}
+.pnt-scene-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:7px}
+body .pnt-scene-grid button{flex-direction:column;padding:5px;font-size:11px}
+.pnt-scene-grid button>span{width:100%;aspect-ratio:1.55;border-radius:6px;border:1px solid #647c93}
+.pnt-color-modes{margin:12px 0}
+.pnt-color-editor{padding:12px;margin:9px 0;background:#101e31;border:1px solid #36506b;border-radius:10px;min-width:0}
+.pnt-color-heading{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.pnt-color-chip{width:32px;height:32px;border-radius:8px;border:1px solid #74879c;flex-shrink:0}
+body .pnt-color-heading input{max-width:92px;margin:0 0 0 auto;font-family:monospace;text-transform:uppercase}
+.pnt-color-channel{display:grid;grid-template-columns:40px 1fr 30px;align-items:center;gap:8px;font-size:12px;margin-top:8px}
+body .pnt-profile-dialog .pnt-color-channel input[type=range]{appearance:auto;width:100%;margin:0;padding:0;height:20px;min-height:0;border:0;background:transparent}
+.pnt-color-channel span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.pnt-gradient-edit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(max-width:600px){.pnt-gradient-edit{grid-template-columns:1fr}.pnt-section-body{padding:9px}}
+
+/* Gradients must retain transparent text even inside the global button theme. */
+.pnt-name-presets{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:7px;margin:12px 0}
+body .pnt-name-presets button{background:#101d30;min-height:36px;font-weight:900}
+.pnt-scene-grid{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
+.pnt-scene-grid button>span{aspect-ratio:1.35}
+.pnt-profile-name strong[style*="gradient"]{width:fit-content;max-width:100%}
+
+/* Keep the scenery visible: smaller foreground silhouette, lower baseline. */
+.pnt-avatar-circle.pnt-avatar-scene img{width:64%;height:64%;transform:translateY(15%);filter:drop-shadow(0 1px 1px #1119) drop-shadow(0 2px 2px #1115)}
+.pnt-name-effect{display:inline-block;max-width:100%;background-size:230% 100%;background-repeat:no-repeat;text-shadow:none!important}
+.pnt-name-wave{animation:pnt-name-flow 4s ease-in-out infinite alternate}.pnt-name-rainbow{animation:pnt-name-flow 5s linear infinite}.pnt-name-fire{animation:pnt-name-flow 2.8s ease-in-out infinite alternate}.pnt-name-aurora{animation:pnt-name-flow 6s ease-in-out infinite alternate}.pnt-name-shimmer{animation:pnt-name-flow 3.8s linear infinite}.pnt-name-pulse{animation:pnt-name-pulse 3s ease-in-out infinite}
+@keyframes pnt-name-flow{from{background-position:0% 50%}to{background-position:100% 50%}}
+@keyframes pnt-name-pulse{0%,100%{opacity:1;filter:brightness(1)}50%{opacity:.83;filter:brightness(1.35)}}
+@media(prefers-reduced-motion:reduce){.pnt-name-effect{animation:none!important}}

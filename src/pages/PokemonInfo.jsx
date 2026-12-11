@@ -1,3 +1,4 @@
+import {statRating,baseStatTotal} from "../utils/dexStatRating";
 // src/pages/PokemonInfo.jsx
 import React, { useEffect, useMemo, useState } from "react";
 import { GenerationStarter } from "../games/GenerationFilter";
@@ -1241,6 +1242,8 @@ export default function PokemonInfo() {
     };
   }, [pokemon]);
 
+  const bst=baseStatTotal(stats);
+
   const levelUpMoves = useMemo(() => {
     const mv = basePokemon?.moves || pokemon?.moves || [];
     const out = [];
@@ -1568,7 +1571,7 @@ useEffect(() => {
     backgroundImage: `
       radial-gradient(circle at 50% 0%, rgba(52, 211, 153, 0.13), transparent 34%),
       radial-gradient(circle at 0% 25%, rgba(96, 165, 250, 0.12), transparent 38%),
-      linear-gradient(180deg, rgba(5, 10, 24, 0.22), rgba(5, 10, 24, 0.78)),
+      linear-gradient(180deg, rgba(5, 10, 24, 0.10), rgba(5, 10, 24, 0.38)),
       url(${dexBg})
     `,
     backgroundSize: "cover",
@@ -1588,12 +1591,12 @@ useEffect(() => {
   const card = {
     border: "1px solid var(--pnt-border, rgba(137, 155, 184, 0.28))",
     background:
-      "linear-gradient(180deg, rgba(10, 18, 33, 0.92), rgba(6, 12, 24, 0.9))",
+      "linear-gradient(180deg, rgba(10, 18, 33, 0.72), rgba(6, 12, 24, 0.78))",
     borderRadius: "var(--pnt-radius, 14px)",
     padding: 16,
     boxShadow:
       "var(--pnt-shadow, 0 18px 48px rgba(0, 0, 0, 0.36)), inset 0 1px 0 rgba(255, 255, 255, 0.045)",
-    backdropFilter: "blur(10px)",
+    backdropFilter: "blur(2px)",
   };
 
   const hideBox = {
@@ -1642,30 +1645,6 @@ useEffect(() => {
     <div style={pageOuter}>
       <style>{hideScrollbarCss}</style>
 
-      {/* ⭐ Hintergrund Layer */}
-      <div
-        style={{
-          position: "fixed",
-          inset: 0,
-          backgroundImage: `url(${dexBg})`,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-          filter: "blur(6px)",
-          transform: "scale(1.05)",
-          zIndex: -2,
-        }}
-      />
-
-      {/* ⭐ dunkles Overlay */}
-      <div
-        style={{
-          position: "fixed",
-          inset: 0,
-          background: "linear-gradient(180deg, rgba(5, 10, 24, 0.62), rgba(5, 10, 24, 0.78))",
-          zIndex: -1,
-        }}
-      />
-
       <div style={page}>
         <div
           style={{
@@ -1713,11 +1692,11 @@ useEffect(() => {
               padding: isMobileInfo ? 12 : 22,
               borderRadius: 18,
               background:
-                "linear-gradient(180deg, rgba(10, 18, 33, 0.94), rgba(6, 12, 24, 0.92))",
+                "linear-gradient(180deg, rgba(10, 18, 33, 0.72), rgba(6, 12, 24, 0.78))",
               border: "1px solid var(--pnt-border, rgba(137, 155, 184, 0.28))",
               boxShadow:
                 "var(--pnt-shadow, 0 18px 48px rgba(0, 0, 0, 0.36)), inset 0 1px 0 rgba(255, 255, 255, 0.045)",
-              backdropFilter: "blur(10px)",
+              backdropFilter: "blur(2px)",
               width: isMobileInfo ? "100%" : "min(1400px, 96vw)",
               marginLeft: "auto",
               marginRight: "auto",
@@ -1941,6 +1920,7 @@ useEffect(() => {
                 </div>
 
                 {/* Stats Grid */}
+                <div style={{marginTop:14,display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,padding:"12px 14px",borderRadius:12,border:"1px solid "+statRating(bst,{total:true}).color+"80",background:"rgba(8,20,35,.76)"}}><div><strong>Gesamt-BST</strong><div style={{fontSize:12,opacity:.75}}>Summe der sechs Basiswerte</div></div><div style={{textAlign:"right",color:statRating(bst,{total:true}).color}}><div style={{fontSize:26,fontWeight:950}}>{bst??"—"}</div><div style={{fontSize:11}}>{statRating(bst,{total:true}).label}</div></div></div>
                 <div
                   style={{
                     marginTop: 12,
@@ -1961,7 +1941,7 @@ useEffect(() => {
                       }}
                     >
                       <div style={{ fontSize: 12, opacity: 0.75, fontWeight: 800 }}>{k}</div>
-                      <div style={{ fontSize: 18, fontWeight: 950 }}>{v}</div>
+                      <div title={statRating(stats[k]).label+" (Basiswert)"} style={{ fontSize: 23, fontWeight: 950,color:statRating(stats[k]).color }}>{v}</div><div style={{marginTop:8,height:5,borderRadius:6,background:"#0b1728",overflow:"hidden"}}><div style={{height:"100%",width:typeof stats[k]==="number"?Math.min(100,stats[k]/180*100)+"%":"0%",background:statRating(stats[k]).color,borderRadius:6}}/></div>{useSimulation&&<small style={{opacity:.75}}>Basis: {stats[k]}</small>}
                     </div>
                   ))}
                 </div>

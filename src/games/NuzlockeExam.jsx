@@ -423,7 +423,16 @@ export default function NuzlockeExam({ mode = "exam" }) {
             schedule.current.push(category);
             continue;
           }
-          setQuestion(prepared);
+          // Freeze the rules used to generate this specific question.
+          // Generation exams intentionally use general item knowledge (Gen 9 pool).
+          const context = ["offense", "speed"].includes(prepared.category)
+            ? "Aktuelle Basiswerte"
+            : prepared.category === "name"
+              ? null
+              : prepared.category === "items" && !practice && examGeneration !== null
+                ? "Allgemeines Item-Wissen · Gen 9"
+                : "Regelstand: Gen " + ruleGen;
+          setQuestion({ ...prepared, ruleContext: context });
           return;
         } catch (caught) {
           // If fetching Pokémon fails, preserve the exam category and offer retry.
@@ -794,7 +803,10 @@ export default function NuzlockeExam({ mode = "exam" }) {
             ) : question ? (
               <>
                 <section className="exam-question-block">
-                  <span className="exam-kind">{categoryInfo?.label || "Wissen"}</span>
+                  <div className="exam-question-meta">
+                     <span className="exam-kind">{categoryInfo?.label || "Wissen"}</span>
+                     {question.ruleContext && <span className="exam-rule-context">{question.ruleContext}</span>}
+                   </div>
                   {question.pokemon ? <PokemonArt pokemon={question.pokemon} hideName={isName}/> : null}
                   {question.pokemonPair ? (
                     <div className="exam-pokemon-pair">

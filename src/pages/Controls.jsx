@@ -355,10 +355,22 @@ export default function Controls() {
       {tab === "draft" && (
         <div style={{ ...card, marginTop: 12, display: "grid", gap: 12 }}>
           <Row
+            title={labelHotkey("general", "openBotGuide")}
+            value={general.openBotGuide}
+            conflict={conflicts["general.openBotGuide"]}
+            onChange={(v) => setHotkeyChecked("general", "openBotGuide", v)}
+          />
+          <Row
             title={labelHotkey("draft", "bidSubmit")}
             value={draft.bidSubmit}
             conflict={conflicts["draft.bidSubmit"]}
             onChange={(v) => setHotkeyChecked("draft", "bidSubmit", v)}
+          />
+          <Row
+            title={labelHotkey("draft", "quickBid100")}
+            value={draft.quickBid100}
+            conflict={conflicts["draft.quickBid100"]}
+            onChange={(v) => setHotkeyChecked("draft", "quickBid100", v)}
           />
           <Row
             title={labelHotkey("draft", "allIn")}
@@ -377,30 +389,6 @@ export default function Controls() {
             value={draft.minus100}
             conflict={conflicts["draft.minus100"]}
             onChange={(v) => setHotkeyChecked("draft", "minus100", v)}
-          />
-          <Row
-            title={labelHotkey("draft", "plus10")}
-            value={draft.plus10}
-            conflict={conflicts["draft.plus10"]}
-            onChange={(v) => setHotkeyChecked("draft", "plus10", v)}
-          />
-          <Row
-            title={labelHotkey("draft", "minus10")}
-            value={draft.minus10}
-            conflict={conflicts["draft.minus10"]}
-            onChange={(v) => setHotkeyChecked("draft", "minus10", v)}
-          />
-          <Row
-            title={labelHotkey("draft", "plus1")}
-            value={draft.plus1}
-            conflict={conflicts["draft.plus1"]}
-            onChange={(v) => setHotkeyChecked("draft", "plus1", v)}
-          />
-          <Row
-            title={labelHotkey("draft", "minus1")}
-            value={draft.minus1}
-            conflict={conflicts["draft.minus1"]}
-            onChange={(v) => setHotkeyChecked("draft", "minus1", v)}
           />
           <Row
             title={labelHotkey("draft", "togglePause")}

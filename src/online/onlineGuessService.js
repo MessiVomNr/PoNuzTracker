@@ -1,3 +1,4 @@
+import {roomAvatar} from "../utils/playerProfile";
 // src/online/onlineGuessService.js
 import {
   collection,
@@ -309,6 +310,7 @@ export async function createOnlineGuessRoom(displayName) {
       await setDoc(playerRef(code, user.uid), {
         uid: user.uid,
         displayName: playerName,
+        avatar:roomAvatar(),
         isHost: true,
         ready: false,
         score: 0,
@@ -380,6 +382,7 @@ export async function joinOnlineGuessRoom(roomCode, displayName) {
   const playerPatch = {
     uid: user.uid,
     displayName: playerName,
+        avatar:roomAvatar(),
     isHost: room.hostId === user.uid,
     online: true,
     kicked: false,
@@ -780,6 +783,7 @@ export async function submitOnlineGuessAnswer(roomCode, answerText) {
       {
         uid: user.uid,
         displayName: player?.displayName || "Spieler",
+        avatar:player?.avatar||25,
         gameId,
         roundKey,
         roundNumber,
@@ -1030,6 +1034,7 @@ export async function revealOnlineGuessRound(roomCode) {
       summaries.push({
         uid: player.uid,
         displayName: player.displayName || "Spieler",
+        avatar:player.avatar||25,
         answer: answer?.answer || "",
         correct: isCorrect,
         pointsDelta,

@@ -805,6 +805,7 @@ const nameToDexId = useMemo(() => {
     }
   }
 
+  const [levelCapDoneCount,setLevelCapDoneCount]=useState(0);
   const [currentLevelCap, setCurrentLevelCap] = useState(null); // { order, name, location, level }
 
   const computeCurrentLevelCap = () => {
@@ -820,6 +821,12 @@ const nameToDexId = useMemo(() => {
     }
   };
 
+  const refreshLevelCap=()=>{
+    const done=new Set(readLevelCapProgress().levelcaps);
+    setLevelCapDoneCount(levelCaps.filter(cap=>done.has(idForLevelCap(cap))).length);
+    setCurrentLevelCap(computeCurrentLevelCap());
+  };
+
   const markNextLevelCapDone = () => {
     if (!levelCaps.length) return;
 
@@ -833,8 +840,7 @@ const nameToDexId = useMemo(() => {
     if (!done.includes(id)) done.push(id);
     writeLevelCapProgress({ ...progress, levelcaps: done });
 
-    // UI aktualisieren
-    setCurrentLevelCap(computeCurrentLevelCap());
+    refreshLevelCap();
   };
 
   const undoLastLevelCap = () => {
@@ -852,15 +858,14 @@ const nameToDexId = useMemo(() => {
     const nextArr = doneArr.filter((x) => x !== id);
 
     writeLevelCapProgress({ ...progress, levelcaps: nextArr });
-    setCurrentLevelCap(computeCurrentLevelCap());
+    refreshLevelCap();
   };
 
   useEffect(() => {
-    setCurrentLevelCap(computeCurrentLevelCap());
+    refreshLevelCap();
 
     const onStorage = (e) => {
-      if (!e.key) return;
-      if (e.key === levelCapsProgressKey) setCurrentLevelCap(computeCurrentLevelCap());
+      if (!e.key || e.key === levelCapsProgressKey) refreshLevelCap();
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -1928,6 +1933,11 @@ const usedFossilsBySlot = useMemo(() => {
             <div style={{ opacity: 0.9, fontSize: 13, marginTop: 2 }}>
               {currentLevelCap.order}. {currentLevelCap.name}
               {currentLevelCap.location ? ` — ${currentLevelCap.location}` : ""}
+            </div>
+            <div className="encounter-levelcap-controls" role="group" aria-label="Level-Cap ändern">
+              <button type="button" disabled={levelCapDoneCount===0} onClick={undoLastLevelCap} aria-label="Vorheriges Level-Cap (letzten Fortschritt rückgängig machen)">− <span>Zurück</span></button>
+              <span className="encounter-levelcap-progress" aria-live="polite">{levelCapDoneCount}/{levelCaps.length}<small>{levelCapDoneCount===levelCaps.length?"Fertig":"Erledigt"}</small></span>
+              <button type="button" disabled={levelCapDoneCount>=levelCaps.length} onClick={markNextLevelCapDone} aria-label="Nächstes Level-Cap (aktuellen Kampf abhaken)"><span>Weiter</span> +</button>
             </div>
           </div>
         )}
@@ -3409,6 +3419,10 @@ const tableCss = (dark) => {
       image-rendering: auto;
     }
 
+    .encounter-levelcap-controls{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
+    .encounter-page .encounter-levelcap-controls button{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:1;min-width:0;min-height:44px;padding:8px 6px;border:1px solid rgba(110,223,174,.4);border-radius:9px;background:rgba(15,62,47,.88);color:#e9fff4;font-size:13px;font-weight:800;touch-action:manipulation;box-shadow:none;transform:none;margin:0}
+    .encounter-page .encounter-levelcap-controls button:disabled{opacity:.35;cursor:not-allowed}
+    .encounter-levelcap-progress{font-size:13px;font-weight:800;min-width:48px;line-height:1.2}.encounter-levelcap-progress small{display:block;font-size:10px;font-weight:500;opacity:.8}
     .encounter-mobile-list {
       display: none;
     }

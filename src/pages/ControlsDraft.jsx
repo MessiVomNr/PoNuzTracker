@@ -50,7 +50,7 @@ export default function ControlsDraft() {
   const [hk, setHk] = useState(() => loadHotkeys());
 useEffect(() => {
   function onEsc(e) {
-    if (e.key !== "Escape") return;
+    if (e.key !== "Escape"||e.defaultPrevented) return;
     nav(-1);
   }
 
@@ -72,11 +72,13 @@ useEffect(() => {
               Hotkeys gelten nur, wenn du nicht in einem Textfeld bist.
             </div>
           </div>
-          <button style={btn} onClick={() => nav(-1)}>Zurück</button>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button style={btn} onClick={() => nav(-1)}>Zurück</button></div>
         </div>
 
         <div style={section}>
+          <Row label="Bot-Lexikon öffnen/schließen (global)" value={hk.general?.openBotGuide??DEFAULT_HOTKEYS.general.openBotGuide} onChange={(v)=>setHk(p=>({...p,general:{...p.general,openBotGuide:v}}))}/>
           <Row label="Bieten (submit)" value={draft.bidSubmit} onChange={(v) => setHk((p) => ({ ...p, draft: { ...p.draft, bidSubmit: v } }))} />
+          <Row label="Direkt bieten: Höchstgebot +100 €" value={draft.quickBid100} onChange={(v) => setHk((p) => ({ ...p, draft: { ...p.draft, quickBid100: v } }))} />
           <Row label="All-in" value={draft.allIn} onChange={(v) => setHk((p) => ({ ...p, draft: { ...p.draft, allIn: v } }))} />
             <Row
   label="Pause / Fortfahren"

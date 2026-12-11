@@ -129,8 +129,14 @@ export const btnGhost = {
     "inset 0 1px 0 rgba(255,255,255,0.04), 0 8px 18px rgba(0,0,0,0.18)",
 };
 
-export const btnSecondary =
-  "px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-white transition";
+// Used as a React inline style, not a Tailwind className.
+export const btnSecondary = {
+  ...buttonBase,
+  ...btnGhost,
+  border: "1px solid rgba(52,211,153,0.52)",
+  background: "linear-gradient(180deg, #245b48, #153d32)",
+  color: "#f0fff8",
+};
 
 export const btnGhostSmall = {
   ...buttonBase,

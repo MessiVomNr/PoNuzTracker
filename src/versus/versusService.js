@@ -14,7 +14,8 @@ import {
   runTransaction,
   arrayUnion,
 } from "firebase/firestore";
-import { db, auth } from "../firebase";
+import { db, auth, assertFirebaseReady, ensureAnonAuth } from "../firebase";
+import {getPlayerProfile,roomAvatar} from "../utils/playerProfile";
 
 // ===========================
 // PlayerId persist per room (localStorage)
@@ -43,6 +44,7 @@ function genPlayerId() {
 }
 
 function roomRef(roomId) {
+  assertFirebaseReady();
   return doc(db, COLLECTION, normalizeRoomId(roomId));
 }
 
@@ -95,6 +97,7 @@ function findPlayerIndex(players, targetId) {
 }
 
 function ensureAuthUid() {
+  assertFirebaseReady();
   const uid = auth.currentUser?.uid;
   if (!uid) throw new Error("Nicht eingeloggt (Auth UID fehlt).");
   return uid;
@@ -104,6 +107,8 @@ function ensureAuthUid() {
  * createRoom(displayName)  ODER  createRoom({displayName})
  */
 export async function createRoom(playerOrName) {
+  await ensureAnonAuth();
+  const avatar=roomAvatar(playerOrName?.avatar??getPlayerProfile().avatar);
   const displayName = normalizeName(
     typeof playerOrName === "string" ? playerOrName : playerOrName?.displayName
   );
@@ -134,6 +139,7 @@ export async function createRoom(playerOrName) {
   {
     id: playerId,
     displayName,
+    avatar,
     ready: false,
     joinedAt: Date.now(),
     lastSeenAt: Date.now(),
@@ -164,6 +170,8 @@ export async function joinRoom(roomId, playerOrName) {
   const rid = normalizeRoomId(roomId);
   if (!rid) throw new Error("Bitte eine Room-ID eingeben.");
 
+  await ensureAnonAuth();
+  const avatar=roomAvatar(playerOrName?.avatar??getPlayerProfile().avatar);
   ensureAuthUid();
 
   const displayName = normalizeName(
@@ -192,6 +200,7 @@ export async function joinRoom(roomId, playerOrName) {
       next[idx] = {
         ...next[idx],
         displayName,
+        avatar,
         active: true,
         lastSeenAt: Date.now(),
         active: true,
@@ -206,6 +215,7 @@ export async function joinRoom(roomId, playerOrName) {
       players: arrayUnion({
         id: playerId,
         displayName,
+        avatar,
         ready: false,
         joinedAt: Date.now(),
         lastSeenAt: Date.now(),
@@ -220,6 +230,7 @@ export async function joinRoom(roomId, playerOrName) {
 }
 
 export async function getRoom(roomId) {
+  await ensureAnonAuth();
   const rid = normalizeRoomId(roomId);
   if (!rid) return null;
 
@@ -228,7 +239,7 @@ export async function getRoom(roomId) {
   return { id: snap.id, ...snap.data() };
 }
 
-export function subscribeRoom(roomId, cb) {
+export function subscribeRoom(roomId, cb, onError) {
   const rid = normalizeRoomId(roomId);
   if (!rid) {
     cb(null);
@@ -237,7 +248,7 @@ export function subscribeRoom(roomId, cb) {
 
   return onSnapshot(roomRef(rid), (snap) => {
     cb(snap.exists() ? { id: snap.id, ...snap.data() } : null);
-  });
+  },error=>{if(onError)onError(error);else console.warn("[Versus]",error);});
 }
 
 /**

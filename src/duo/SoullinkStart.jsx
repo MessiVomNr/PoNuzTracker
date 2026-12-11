@@ -1,3 +1,5 @@
+import {defaultPlayerName,getPlayerProfile} from "../utils/playerProfile";
+import {friendlyError} from "../utils/friendlyError";
 // src/duo/SoullinkStart.jsx
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -232,7 +234,9 @@ export default function SoullinkStart() {
   const nav = useNavigate();
 
   const [roomId, setRoomId] = useState("");
-  const [name, setName] = useState(() => localStorage.getItem("duoPlayerName") || "Spieler");
+  const [name, setName] = useState(()=>defaultPlayerName());
+ useEffect(()=>{const refresh=()=>{setName(defaultPlayerName());};window.addEventListener("pnt-profile-changed",refresh);return()=>window.removeEventListener("pnt-profile-changed",refresh);},[]);
+
   const [err, setErr] = useState("");
 
   useEffect(() => {
@@ -254,7 +258,7 @@ export default function SoullinkStart() {
       localStorage.setItem("duoPlayerName", dn);
 
       // ✅ Firestore join (wichtig!)
-      const res = await joinDuoRoom(id, { displayName: dn });
+      const res = await joinDuoRoom(id, { displayName: dn,avatar:getPlayerProfile().avatar });
 
       // ✅ aktiven Room merken (EncounterTable nutzt das)
       localStorage.setItem("activeDuoRoomId", res.roomId);
@@ -271,7 +275,7 @@ export default function SoullinkStart() {
       // ✅ ab in die Tabelle
       nav("/table");
     } catch (e) {
-      setErr(e?.message || String(e));
+      setErr(friendlyError(e));
     }
   }
 
