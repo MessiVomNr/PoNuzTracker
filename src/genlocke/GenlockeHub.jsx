@@ -6,7 +6,7 @@ import { useDuoSave } from "../duo/useDuoSave";
 import { deleteGenlockeRoom } from "../duo/duoService";
 import HistoricalEditor from "./HistoricalEditor";
 import FullWipeModal from "../components/FullWipeModal";
-import { RULE_OPTIONS, RULE_GROUPS } from "./GenlockeSetup";
+import { RULE_OPTIONS, RULE_GROUPS, CATEGORY_LIMITS, CategoryLimitControl } from "./GenlockeSetup";
 import GenlockeExtras from "./GenlockeExtras";
 import WheelGenerationSettings from "./WheelGenerationSettings";
 import WheelRewardReveal from "./WheelRewardReveal";
@@ -294,7 +294,7 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
                   playerCount>1||!["crossPrimaryTypeUnique","linkPairPrimaryTypeUnique","sameAce"].includes(key)
                 )).map(([id,desc,type])=><label className="genlocke-setup-rule" key={id}>
                   <span>{desc}</span>
-                  {type==="check"?
+                  {CATEGORY_LIMITS.has(id) ? <CategoryLimitControl id={id} rules={rules} onChange={(key,value)=>setRules(prev=>cleanRules({...prev,[key]:value}))}/> : type==="check"?
                     <input type="checkbox" checked={!!rules[id]}
                       onChange={e=>setRules(cleanRules({...rules,[id]:e.target.checked}))}/>:
                     <input className="genlocke-setup-input" type="number"
