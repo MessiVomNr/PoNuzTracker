@@ -1777,7 +1777,7 @@ const usedFossilsBySlot = useMemo(() => {
                   />
                 </div>
 
-                <div className="encounter-mobile-field">
+                {slotCount > 1 && <div className="encounter-mobile-field">
                   <span>Sündiger</span>
                   <EncounterSinnerSelect
                     value={sinnerKey || ""}
@@ -1785,7 +1785,7 @@ const usedFossilsBySlot = useMemo(() => {
                     options={sinnerOptions}
                     onChange={(nextSinner) => handleChange(loc, "sinner", nextSinner)}
                   />
-                </div>
+                </div>}
               </div>
             </section>
           );
@@ -1936,7 +1936,7 @@ const usedFossilsBySlot = useMemo(() => {
         textAlign: "center",
       }}
     >
-      Run- & Sünden-Zähler
+      {slotCount === 1 ? "Run- & Encounter-Zähler" : "Run- & Sünden-Zähler"}
     </div>
 
     <button
@@ -1990,7 +1990,7 @@ const usedFossilsBySlot = useMemo(() => {
                     </span>
                   </span>
                 </div>
-                 <div style={{fontSize:12,marginTop:6,color:"#ffb7a5"}}>Runs an die Wand gefahren: <b>{s.runsLost}</b></div>
+                 {slotCount > 1 && <div style={{fontSize:12,marginTop:6,color:"#ffb7a5"}}>Runs an die Wand gefahren: <b>{s.runsLost}</b></div>}
               </div>
             ))}
           </div>
@@ -2067,7 +2067,7 @@ const usedFossilsBySlot = useMemo(() => {
 
               <th>Status</th>
               {/* ✅ NEU */}
-              <th>Sündiger</th>
+              {slotCount > 1 && <th>Sündiger</th>}
             </tr>
           </thead>
 
@@ -2315,15 +2315,15 @@ const dexId = selected ? nameToDexId.get(selected) : null;
                     </div>
                   </td>
 
-                  {/* ✅ NEU: Sündiger */}
-                  <td>
+                  {/* Sündiger nur bei mehreren Spielern */}
+                  {slotCount > 1 && <td>
                     <EncounterSinnerSelect
                       value={sinnerKey || ""}
                       disabled={!sinnerEnabled}
                       options={sinnerOptions}
                       onChange={(nextSinner) => handleChange(loc, "sinner", nextSinner)}
                     />
-                  </td>
+                  </td>}
                 </tr>
               );
             })}
@@ -2373,7 +2373,7 @@ const dexId = selected ? nameToDexId.get(selected) : null;
                   ? "Alle Daten werden gelöscht, inklusive der gesamten Sündiger-Zahlen."
                   : "Die Encounter-Liste wird geleert, der Run-Counter erhöht und die bisherigen Sünden-Zahlen bleiben erhalten."}
               </p>
-               {confirmModal==="clear"&&<label style={{display:"grid",gap:8,marginTop:16,fontSize:14,fontWeight:750}}>Wer hat den Run an die Wand gefahren?<select value={runCulprit} onChange={e=>setRunCulprit(e.target.value)} disabled={confirmBusy} style={{width:"100%",padding:10,borderRadius:9,border:"1px solid #53677e",background:"#142236",color:"#fff"}}><option value="">Kein verlorener Run / keine Zuordnung</option>{sinnerOptions.map(opt=><option key={opt.key} value={opt.key}>{opt.label}</option>)}</select></label>}
+               {slotCount > 1 && confirmModal==="clear"&&<label style={{display:"grid",gap:8,marginTop:16,fontSize:14,fontWeight:750}}>Wer hat den Run an die Wand gefahren?<select value={runCulprit} onChange={e=>setRunCulprit(e.target.value)} disabled={confirmBusy} style={{width:"100%",padding:10,borderRadius:9,border:"1px solid #53677e",background:"#142236",color:"#fff"}}><option value="">Kein verlorener Run / keine Zuordnung</option>{sinnerOptions.map(opt=><option key={opt.key} value={opt.key}>{opt.label}</option>)}</select></label>}
                {confirmError&&<p role="alert" style={{color:"#ffb7a5",fontSize:13}}>{confirmError}</p>}
             </div>
 
@@ -2442,7 +2442,7 @@ const dexId = selected ? nameToDexId.get(selected) : null;
               gap: 14,
             }}
           >
-            <h2 style={{ margin: 0 }}>Run- und Sünden-Zähler bearbeiten</h2>
+            <h2 style={{ margin: 0 }}>{slotCount === 1 ? "Run- und Encounter-Zähler bearbeiten" : "Run- und Sünden-Zähler bearbeiten"}</h2>
 
             <p style={{ margin: 0, color: "rgba(255,255,255,0.82)" }}>
               Diese Werte werden gespeichert. Im Duo sehen alle Spieler sofort dieselben Zahlen.
@@ -2552,7 +2552,7 @@ const dexId = selected ? nameToDexId.get(selected) : null;
                           style={modalNumberInput}
                         />
                       </div>
-                      <label style={{display:"grid",gap:6,gridColumn:"1 / -1",fontSize:13,color:"#ffb7a5"}}>Runs an die Wand gefahren<input type="number" min="0" step="1" value={row.runsLost??0} style={modalNumberInput} onChange={e=>setEditStatsModal(prev=>({...prev,sinnerStats:{...prev.sinnerStats,[opt.key]:{...prev.sinnerStats[opt.key],runsLost:e.target.value}}}))}/></label>
+                      {slotCount > 1 && <label style={{display:"grid",gap:6,gridColumn:"1 / -1",fontSize:13,color:"#ffb7a5"}}>Runs an die Wand gefahren<input type="number" min="0" step="1" value={row.runsLost??0} style={modalNumberInput} onChange={e=>setEditStatsModal(prev=>({...prev,sinnerStats:{...prev.sinnerStats,[opt.key]:{...prev.sinnerStats[opt.key],runsLost:e.target.value}}}))}/></label>}
                     </div>
                   </div>
                 );
