@@ -36,7 +36,8 @@ function SaveGameManager() {
 
   const selectSave = (name) => {
     localStorage.setItem("activeSave", name);
-    navigate("/table");
+    localStorage.removeItem("activeDuoRoomId");
+    navigate(savegames[name]?.genlocke ? "/genlocke" : "/table");
   };
 
   const createSave = () => {
@@ -183,6 +184,7 @@ function SaveGameManager() {
     }}>
 
       <h1>Spielstände verwalten</h1>
+      <button onClick={() => navigate("/genlocke/create")} style={{marginBottom:20,padding:12,borderRadius:10,background:"#37678f",color:"white"}}>+ Genlocke erstellen</button>
 
       <div className="savegame-list-scroll" style={{
         display: "flex",
