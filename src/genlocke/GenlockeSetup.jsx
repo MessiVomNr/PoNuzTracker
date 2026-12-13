@@ -197,7 +197,7 @@ export default function GenlockeSetup() {
   );
 
   return (
-    <div className="genlocke-setup-shell">
+    <div className="genlocke-setup-shell" style={{"--genlocke-background": 'url("/backgrounds/background_1.png")'}}>
       <main className="genlocke-setup-layout">
         <nav className="genlocke-setup-topbar" aria-label="Navigation">
           <button type="button" className="genlocke-setup-back"
