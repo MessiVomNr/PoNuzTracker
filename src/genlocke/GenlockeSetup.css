@@ -19,7 +19,7 @@
     radial-gradient(ellipse at 8% 5%, rgba(139, 86, 64, 0.11), transparent 42%),
     radial-gradient(ellipse at 92% 6%, rgba(62, 122, 199, 0.12), transparent 42%),
     linear-gradient(180deg, rgba(3,7,18,.50), rgba(3,7,18,.84)),
-    url("/backgrounds/background_1.png") center / cover no-repeat;
+    var(--genlocke-background, none) center / cover no-repeat;
   pointer-events: none;
   z-index: -1;
 }
