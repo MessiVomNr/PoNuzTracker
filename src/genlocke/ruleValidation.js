@@ -58,19 +58,25 @@ export async function validateTeamRules(teams, edition, rules, getPrimary = look
     return acc;
   }, {});
 
+  const legendEnabled = rules.legendLimitEnabled !== false;
+  const mythicalEnabled = rules.mythicalLimitEnabled !== false;
+  const ultraEnabled = rules.ultraLimitEnabled !== false;
+  const mythicalShared = legendEnabled && mythicalEnabled && rules.mythicalShared;
+  const ultraShared = legendEnabled && ultraEnabled && rules.ultraShared;
   const limited = [
-    {key:"legendary", label:"Legendäre", limit:rules.legendLimit ?? 6,
+    {key:"legendary", label:"Legendäre", enabled:legendEnabled, limit:rules.legendLimit ?? 6,
       members:[...(groups.legendary || []),
-        ...(rules.mythicalShared ? (groups.mythical || []) : []),
-        ...(rules.ultraShared ? (groups.ultra || []) : [])]},
-    {key:"mythical", label:"Mysteriöse", limit:rules.mythicalLimit ?? 6,
-      members:rules.mythicalShared ? [] : (groups.mythical || [])},
-    {key:"ultra", label:"Ultrabestien/Paradox", limit:rules.ultraLimit ?? 6,
-      members:rules.ultraShared ? [] : (groups.ultra || [])},
-    {key:"pseudo", label:"Pseudo-Legendäre", limit:rules.pseudoLimit ?? 6,
+        ...(mythicalShared ? (groups.mythical || []) : []),
+        ...(ultraShared ? (groups.ultra || []) : [])]},
+    {key:"mythical", label:"Mysteriöse", enabled:mythicalEnabled, limit:rules.mythicalLimit ?? 6,
+      members:mythicalShared ? [] : (groups.mythical || [])},
+    {key:"ultra", label:"Ultrabestien/Paradox", enabled:ultraEnabled, limit:rules.ultraLimit ?? 6,
+      members:ultraShared ? [] : (groups.ultra || [])},
+    {key:"pseudo", label:"Pseudo-Legendäre", enabled:rules.pseudoLimitEnabled !== false, limit:rules.pseudoLimit ?? 6,
       members:groups.pseudo || []}
   ];
   for(const rule of limited) {
+    if (!rule.enabled) continue;
     for(let player=0;player<teams.length;player++) {
       const count=rule.members.filter(mon=>mon.player===player).length;
       if(count>rule.limit) errors.push(rule.label + ": Spieler " + (player+1) +
