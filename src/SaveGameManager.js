@@ -3,6 +3,9 @@ import { useNavigate } from "react-router-dom";
 
 function SaveGameManager() {
   const [savegames, setSavegames] = useState({});
+  const [runMode, setRunMode] = useState(() => localStorage.getItem("trackerRunMode") === "genlocke" ? "genlocke" : "nuzlocke");
+  const visibleSaves = Object.keys(savegames).filter(name => !!savegames[name].genlocke === (runMode === "genlocke"));
+  const changeRunMode = mode => { setRunMode(mode); localStorage.setItem("trackerRunMode", mode); };
   const [newName, setNewName] = useState("");
   const [selectedEdition, setSelectedEdition] = useState("Rot");
   const [linkMode, setLinkMode] = useState("solo");
@@ -184,7 +187,8 @@ function SaveGameManager() {
     }}>
 
       <h1>Spielstände verwalten</h1>
-      <button onClick={() => navigate("/genlocke/create")} style={{marginBottom:20,padding:12,borderRadius:10,background:"#37678f",color:"white"}}>+ Genlocke erstellen</button>
+      <div role="group" aria-label="Run-Modus" style={{display:"flex",gap:8,marginBottom:20,padding:5,borderRadius:14,background:"rgba(12,24,44,.65)",border:"1px solid rgba(170,200,255,.25)"}}>{["nuzlocke","genlocke"].map(mode => <button key={mode} type="button" aria-pressed={runMode===mode} onClick={()=>changeRunMode(mode)} style={{padding:"10px 24px",borderRadius:10,border:"1px solid rgba(170,200,255,.22)",background:runMode===mode?"#37678f":"transparent",color:"white",fontWeight:750,cursor:"pointer"}}>{mode==="nuzlocke"?"Nuzlocke":"Genlocke"}</button>)}</div>
+      {runMode==="genlocke" && <button onClick={() => navigate("/genlocke/create")} style={{marginBottom:20,padding:12,borderRadius:10,background:"#37678f",color:"white"}}>+ Genlocke erstellen</button>}
 
       <div className="savegame-list-scroll" style={{
         display: "flex",
@@ -194,8 +198,8 @@ function SaveGameManager() {
         width: "90%",
         paddingRight: "4px"
       }}>
-        {Object.keys(savegames).length === 0 && <p>Keine Spielstände vorhanden.</p>}
-        {Object.keys(savegames).map((name) => (
+        {visibleSaves.length === 0 && <p>Keine Spielstände vorhanden.</p>}
+        {visibleSaves.map((name) => (
           <div
             key={name}
             style={{
@@ -224,6 +228,7 @@ function SaveGameManager() {
               <>
                 <strong style={{ fontSize: "1.2rem", color: "#007c38" }}>{name}</strong>
                 <div style={{ margin: "0.3rem 0", fontSize: "0.95rem" }}>
+                  {savegames[name].genlocke && <><strong>Genlocke</strong> · Etappe {savegames[name].genlocke.currentIndex+1}/{savegames[name].genlocke.editions.length}<br/></>}
                   Edition: <em>{savegames[name].edition || "Unbekannt"}</em><br />
                   Modus: <em>{savegames[name].linkMode || "solo"}</em>
                 </div>
