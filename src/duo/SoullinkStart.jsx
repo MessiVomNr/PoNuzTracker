@@ -234,6 +234,7 @@ export default function SoullinkStart() {
   const nav = useNavigate();
 
   const [roomId, setRoomId] = useState("");
+  const [runMode, setRunMode] = useState("nuzlocke");
   const [name, setName] = useState(()=>defaultPlayerName());
  useEffect(()=>{const refresh=()=>{setName(defaultPlayerName());};window.addEventListener("pnt-profile-changed",refresh);return()=>window.removeEventListener("pnt-profile-changed",refresh);},[]);
 
@@ -289,8 +290,8 @@ export default function SoullinkStart() {
       <div className="soullink-start-card" style={card}>
         <header className="soullink-start-header" style={header}>
           <div>
-            <div style={kicker}>Soullink Lobby</div>
-            <h1 style={title}>Soullink</h1>
+            <div style={{...kicker,color:runMode==="genlocke"?"#80baff":kicker.color}}>Soullink Lobby</div>
+            <h1 style={{...title,textShadow:runMode==="genlocke"?"3px 3px #37678f":title.textShadow}}>{runMode==="genlocke"?"Genlocke":"Soullink"}</h1>
           </div>
 
           <button className="soullink-back-button" style={btnGhost} onClick={() => nav("/")}>
@@ -298,6 +299,9 @@ export default function SoullinkStart() {
           </button>
         </header>
 
+        <div role="group" aria-label="Run-Modus" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:16}}>
+          {["nuzlocke","genlocke"].map(mode=><button key={mode} type="button" aria-pressed={runMode===mode} className={runMode===mode?"soullink-secondary-button":""} style={{...btnGhost,opacity:runMode===mode?1:.65}} onClick={()=>setRunMode(mode)}>{mode==="nuzlocke"?"Nuzlocke":"Genlocke"}</button>)}
+        </div>
         {/* ✅ Name (oben zentral, kürzer) */}
         <div className="soullink-name-block" style={{ marginTop: 14, display: "grid", gap: 8 }}>
           <div style={label}>Dein Name</div>
@@ -343,11 +347,12 @@ export default function SoullinkStart() {
                 e.preventDefault();
                 const dn = (name || "Spieler").trim() || "Spieler";
                 localStorage.setItem("duoPlayerName", dn);
-                nav("/duo/create", { replace: true });
+                nav(runMode==="genlocke"?"/genlocke/create":"/duo/create", { replace: true });
               }}
             >
-              Lobby erstellen
+              {runMode==="genlocke"?"Genlocke erstellen":"Lobby erstellen"}
             </button>
+            {runMode==="genlocke" && <button type="button" style={btnBlue} onClick={()=>{localStorage.setItem("trackerRunMode","genlocke");nav("/solo");}}>Lokale Genlocke-Spielstände</button>}
           </div>
 
           {/* ✅ Recent Lobbys direkt hier */}
