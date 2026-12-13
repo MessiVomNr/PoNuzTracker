@@ -1080,11 +1080,6 @@ export default function HomeMode() {
             </button>
           </div>
 
-          <button className="home-mode-main-button home-mode-accent-games" type="button" onClick={() => nav("/solo")}>
-            <div className="home-mode-button-icon" style={{fontSize:32}}>∞</div>
-            <div className="home-mode-button-text"><strong>Nuzlocke</strong><span>Nuzlocke- und Genlocke-Spielstände verwalten.</span></div>
-            <div className="home-mode-arrow"><span className="home-mode-chevron home-mode-chevron-right" /></div>
-          </button>
           <button
             className="home-mode-main-button home-mode-accent-games"
             type="button"
