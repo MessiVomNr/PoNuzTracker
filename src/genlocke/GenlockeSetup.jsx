@@ -201,7 +201,7 @@ export default function GenlockeSetup() {
       <main className="genlocke-setup-layout">
         <nav className="genlocke-setup-topbar" aria-label="Navigation">
           <button type="button" className="genlocke-setup-back"
-            onClick={() => navigate("/")}>← Zur Startseite</button>
+            onClick={() => navigate("/soullink")}>← Zurück zu Soullink</button>
           <button type="button" className="genlocke-setup-back secondary"
             onClick={() => navigate("/solo")}>Spielstände ansehen</button>
         </nav>
