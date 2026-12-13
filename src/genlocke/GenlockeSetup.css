@@ -8,7 +8,7 @@
   min-height: 100vh;
   padding: 38px 18px 90px;
   color: var(--gl-text);
-  background: rgba(4, 10, 21, 0.18);
+  background: transparent;
   isolation: isolate;
 }
 .genlocke-setup-shell::before {
@@ -78,9 +78,9 @@
   margin-bottom: 13px;
   border: 1px solid var(--gl-border);
   border-radius: 23px;
-  background: linear-gradient(135deg, rgba(28, 40, 65, 0.94), rgba(12, 19, 36, 0.92));
+  background: linear-gradient(135deg, rgba(28, 40, 65, 0.78), rgba(12, 19, 36, 0.76));
   box-shadow: 0 17px 44px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255,255,255,.05);
-  backdrop-filter: blur(14px);
+  backdrop-filter: blur(8px);
 }
 .genlocke-setup-panel h2 { font-size: 18px; font-weight: 950; margin: 0 0 18px; color: #fff; }
 .genlocke-setup-intro-grid {
