@@ -65,7 +65,7 @@ function useBackgroundControl() {
   const location = useLocation();
 
   useEffect(() => {
-    if (location.pathname === "/") {
+    if (["/", "/solo", "/genlocke", "/genlocke/create"].includes(location.pathname)) {
       document.body.classList.add("background-active");
     } else {
       document.body.classList.remove("background-active");
