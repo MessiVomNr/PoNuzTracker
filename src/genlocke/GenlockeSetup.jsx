@@ -73,6 +73,14 @@ export const RULE_GROUPS = [
 ];
 
 const DUO_ONLY = new Set(["crossPrimaryTypeUnique", "linkPairPrimaryTypeUnique", "sameAce"]);
+export const CATEGORY_LIMITS = new Set(["legendLimit", "mythicalLimit", "ultraLimit", "pseudoLimit"]);
+export function CategoryLimitControl({id, rules, onChange}) {
+  const enabled = rules[id + "Enabled"] !== false;
+  return <span style={{display:"inline-flex",alignItems:"center",gap:8}}>
+    <button type="button" aria-pressed={enabled} aria-label={enabled?"Limit deaktivieren":"Limit aktivieren"} onClick={e=>{e.preventDefault();onChange(id+"Enabled",!enabled);}} style={{padding:"6px 10px",borderRadius:8,border:"1px solid rgba(140,165,210,.36)",background:enabled?"rgba(45,94,140,.55)":"rgba(70,80,100,.25)",color:"white",cursor:"pointer"}}>{enabled?"An":"Aus"}</button>
+    {enabled && <input aria-label="Maximale Anzahl" type="number" className="genlocke-setup-input" min={0} max={6} value={rules[id]} onChange={e=>onChange(id,e.target.value)}/>}
+  </span>;
+}
 const LIMITED_TO_SIX = new Set(["legendLimit", "mythicalLimit", "ultraLimit", "pseudoLimit", "heirs", "lockedHeirs"]);
 const EDITIONS = [...new Set([...Object.keys(editionData), ...CLASSIC_EDITIONS])]
   .filter(Boolean)
@@ -183,7 +191,7 @@ export default function GenlockeSetup() {
   const renderRule = ([key, description, type]) => (
     <label className="genlocke-setup-rule" key={key}>
       <span>{description}</span>
-      {type === "check" ? (
+      {CATEGORY_LIMITS.has(key) ? <CategoryLimitControl id={key} rules={rules} onChange={changeRule}/> : type === "check" ? (
         <input type="checkbox" checked={!!rules[key]}
           onChange={(e) => changeRule(key, e.target.checked)} />
       ) : (
