@@ -261,7 +261,7 @@ function SaveGameManager() {
         ))}
       </div>
 
-      <div style={{ marginTop: "2rem" }}>
+      {runMode === "nuzlocke" && <div style={{ marginTop: "2rem" }}>
         <input
           type="text"
           placeholder="Neuer Spielstand"
@@ -289,7 +289,7 @@ function SaveGameManager() {
         <button onClick={createSave} style={{ marginLeft: "1rem" }}>
           Erstellen
         </button>
-      </div>
+      </div>}
 
       <div
         onDrop={(e) => {
