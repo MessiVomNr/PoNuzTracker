@@ -23,6 +23,10 @@ export const WHEEL_RESULTS = [
 ];
 
 export const DEFAULT_RULES = {
+  legendLimitEnabled: true,
+  mythicalLimitEnabled: true,
+  ultraLimitEnabled: true,
+  pseudoLimitEnabled: true,
   legendLimit: 0,
   mythicalLimit: 0,
   mythicalShared: true,
