@@ -1,6 +1,7 @@
 import DraftBotGuide from "./versus/DraftBotGuide";
 import React, { useEffect } from "react";
 import { Routes, Route, useLocation } from "react-router-dom";
+import GenlockeSetup from "./genlocke/GenlockeSetup";
 import EncounterTable from "./EncounterTable";
 import TeamManager from "./TeamManager";
 import SaveGameManager from "./SaveGameManager";
@@ -105,6 +106,8 @@ function AppContent() {
         <Route path="/games/pokemon-guess/online/:roomCode/game" element={<OnlineGuessGame />} />
 
         <Route path="/solo" element={<SaveGameManager />} />
+        <Route path="/genlocke/create" element={<GenlockeSetup />} />
+        <Route path="/genlocke" element={<EncounterTable />} />
         <Route path="/table" element={<EncounterTable />} />
         <Route path="/team" element={<TeamManager />} />
         <Route path="/guide" element={<GuidePage />} />
