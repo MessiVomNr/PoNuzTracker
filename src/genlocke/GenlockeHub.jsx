@@ -127,11 +127,11 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
     } else {
       if(!g.rules.wheelWithoutHeir) throw new Error("Keine Erben zum Drehen vorhanden.");
       if(previous.length) throw new Error("Der Starter hat bereits einen Glücksrad-Effekt erhalten.");
-      if(!selectedMon) throw new Error("Bitte den neuen Starter eintragen.");
+      if(!selectedMon){const chosen=stage.starterDraws?.[wheelPlayer]?.chosen;if(chosen && !["Links","Mitte","Rechts"].includes(chosen))selectedMon=chosen;}
+      if(!selectedMon) throw new Error("Bitte den Starter auswählen.");
     }
     if(previous.some(x=>x.pokemon===selectedMon)) throw new Error("Dieses Pokémon wurde bereits gedreht.");
-    if(!heirs.length && !getTeams(save,playerCount)[wheelPlayer].includes(selectedMon))
-      throw new Error("Den Starter bitte zuerst in Encounter-Tabelle und aktivem Team eintragen.");
+
     const {genlocke,record}=resolveWheel(g,selectedMon,wheelPlayer);
     let next={...save,genlocke};
     let autoWipe=false;
