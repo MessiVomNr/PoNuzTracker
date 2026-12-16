@@ -1,5 +1,7 @@
 // src/EncounterTable.jsx (oder wo deine EncounterTable aktuell liegt)
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import GenlockeHub from "./genlocke/GenlockeHub";
+import {isGloballyBanned} from "./genlocke/core";
 import {readSinnerCounts,archiveEncounterRun} from "./utils/encounterRunStats";
 import { useNavigate } from "react-router-dom";
 import CreatableSelect from "react-select/creatable";
@@ -727,6 +729,9 @@ function EncounterTable() {
   const activeSave = localStorage.getItem("activeSave");
   const savegames = JSON.parse(localStorage.getItem("savegames") || "{}");
   const currentSave = activeSave ? savegames[activeSave] : null;
+  const genlocke = isDuo ? duoSave?.genlocke : currentSave?.genlocke;
+  const [genlockeOpen,setGenlockeOpen]=useState(false);
+  const [genlockeRefresh,setGenlockeRefresh]=useState(0);
 
   // ===== Effective meta (Duo prefers Firestore) =====
   const effectiveEdition = isDuo ? (duoSave?.edition || "Rot") : (currentSave?.edition || "Alpha Saphir");
@@ -954,7 +959,7 @@ const saveSlotName = async () => {
   useEffect(() => {
     if (isDuo) return;
     setEncounters(currentSave?.encounters || {});
-  }, [isDuo, activeSave]);
+  }, [isDuo, activeSave, genlockeRefresh]);
 
   // ===== Filter/Sort/Theme =====
   const defaultFilters = { Gefangen: true, Entkommen: true, Besiegt: true, Offen: true };
@@ -1143,6 +1148,7 @@ useEffect(() => {
 
   const handleChange = async (location, field, value) => {
     const prev = encounters[location] || {};
+    if(genlocke && field.startsWith("pokemon") && value && value!==prev[field] && isGloballyBanned(genlocke,nameToDexId.get(value)) && !window.confirm("Diese Familie ist in der Genlocke gesperrt. Manuell trotzdem auswählen?"))return;
     const updated = {
       ...encounters,
       [location]: {
@@ -1320,18 +1326,19 @@ useEffect(() => {
       : familyInfo?.statuses || [];
 
     const uniqueStatuses = [...new Set(statuses)];
-    const alreadyOwned = exactAlreadyOwned || familyAlreadyOwned;
+    const banned = isGloballyBanned(genlocke,dexId);
+    const alreadyOwned = banned || exactAlreadyOwned || familyAlreadyOwned;
 
     finalMap.set(name, {
       alreadyOwned,
       isFamilyMatch,
       statuses: uniqueStatuses,
-      statusText: getOwnedStatusText(uniqueStatuses, isFamilyMatch),
+      statusText: banned ? "Genlocke-Familie gesperrt" : getOwnedStatusText(uniqueStatuses, isFamilyMatch),
     });
   });
 
   return finalMap;
-}, [encounters, pokemonList, nameToDexId]);
+}, [encounters, pokemonList, nameToDexId, genlocke]);
 
 function getOwnedStatusText(statuses = [], isFamilyMatch = false) {
   if (statuses.includes("Gefangen")) {
@@ -1803,6 +1810,8 @@ const usedFossilsBySlot = useMemo(() => {
 
       <div className="encounter-content-card" style={contentCard(dark)}>
         <style>{tableCss(dark)}</style>
+        {genlocke && <div style={{display:"flex",gap:10,flexWrap:"wrap",justifyContent:"center",marginBottom:15}}><button style={{padding:"10px 16px",borderRadius:9,background:"#294c76",color:"white",border:"1px solid #587da8"}} onClick={()=>setGenlockeOpen(true)}>Genlocke · Etappe {genlocke.currentIndex+1}/{genlocke.editions.length}</button><button style={{padding:"10px 16px",borderRadius:9,background:"#294c76",color:"white",border:"1px solid #587da8"}} onClick={()=>setGenlockeOpen(true)}>Run gewonnen / abschließen</button></div>}
+        {genlocke && genlockeOpen && <GenlockeHub embedded onClose={()=>setGenlockeOpen(false)} onSave={()=>setGenlockeRefresh(n=>n+1)}/> }
 
         {/* Duo Status + Exit */}
        {isDuo && (
