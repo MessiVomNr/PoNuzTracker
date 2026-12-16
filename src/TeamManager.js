@@ -387,7 +387,7 @@ function typeIconUrl(typeKey) {
 }
 
 function padTeam(team) {
-  return [...(team || []), "", "", "", "", "", ""].slice(0, 6);
+  return Array.from({length:6},(_,i)=>typeof team?.[i]==="string"?team[i]:"");
 }
 
 function buildAvailablePokemon(encounters, teamCount) {
@@ -425,6 +425,7 @@ function teamsArrayToObject(teamsArr) {
 // Kann sowohl Array (local) als auch Objekt (firestore) lesen
 function normalizeTeamsSource(teamsSrc, teamCount) {
   if (Array.isArray(teamsSrc)) {
+    if(typeof teamsSrc[0]==="string")return Array.from({length:teamCount},(_,i)=>padTeam(i===0?teamsSrc:[]));
     const cleaned = teamsSrc.map((t) => padTeam(t));
     return cleaned.length === teamCount
       ? cleaned
@@ -892,6 +893,7 @@ function TeamManager() {
 
   // ===== Local Save State =====
   const activeSave = localStorage.getItem("activeSave");
+  const genlocke = isDuo ? duoSave?.genlocke : JSON.parse(localStorage.getItem("savegames")||"{}")[activeSave]?.genlocke;
 
   // ===== Effective meta (Duo prefers Firestore) =====
   const effectiveEdition = isDuo
@@ -924,7 +926,7 @@ function TeamManager() {
     if (isDuo) return duoSave?.teams || {}; // in Firestore als Objekt gespeichert
     const saves = JSON.parse(localStorage.getItem("savegames") || "{}");
     const current = saves[activeSave] || {};
-    return current.teams || [];
+    return current.teams || (Array.isArray(current.team)?[current.team]:[]);
   }, [isDuo, duoSave, activeSave]);
 
   // ===== Form-Lookup: Name -> formKey (mega/mega-x/mega-y/"") =====
@@ -1137,6 +1139,7 @@ useEffect(() => {
 
   // ===== Remove Pokémon from Team if not in encounters anymore =====
   useEffect(() => {
+  if(isDuo && !duoSave)return;
   const allEncountered = new Set();
   Object.values(encountersSource || {}).forEach((entry) => {
     for (let i = 1; i <= teamCount; i++) {
@@ -1152,7 +1155,7 @@ useEffect(() => {
     setTeams(cleanedTeams);
     persistTeams(cleanedTeams).catch(console.error);
   }
-}, [encountersSource, teams, teamCount]);
+}, [encountersSource, teams, teamCount, isDuo, duoSave]);
 
   const updateTeam = async (index, newTeam) => {
     const newTeams = [...teams];
@@ -1351,7 +1354,7 @@ useEffect(() => {
       flexWrap: "wrap",
     }}
   >
-    <button style={btnGhost} onClick={() => navigate("/table")}>
+    <button style={btnGhost} onClick={() => navigate(genlocke?"/genlocke":"/table")}>
       Zurück zur Tabelle
     </button>
 
