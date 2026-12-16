@@ -1907,8 +1907,8 @@ const usedFossilsBySlot = useMemo(() => {
 
         <div className="encounter-header-actions-row" style={headerRow}>
           <div className="encounter-top-actions" style={topRightActions}>
-            <button onClick={() => navigate("/team")}>Zum Team</button>
-            <button onClick={() => navigate("/guide")}>Story-Guide öffnen</button>
+            <button onClick={() => window.location.assign("/team")}>Zum Team</button>
+            <button onClick={() => window.location.assign("/guide")}>Story-Guide öffnen</button>
           </div>
         </div>
 
