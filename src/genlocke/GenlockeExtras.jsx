@@ -1,8 +1,8 @@
 import React, {useState} from "react";
 import {versionToPokedex} from "../data/versionToPokedex";
 import {championRoster, drawChampionLottery, drawStarterLottery, recordArenaChoice,
-  setWheelEffectDetail, WHEEL_RESULTS, WHEEL_REWARD_KINDS} from "./core";
-import WheelRewardChoice from "./WheelRewardChoice";
+  } from "./core";
+import EffectWheel from "./EffectWheel";
 import GenlockePokemonSelect from "./GenlockePokemonSelect";
 
 const POSITIONS=["Links","Mitte","Rechts"];
@@ -34,7 +34,6 @@ export default function GenlockeExtras({save,persist,run}){
   const [arena,setArena]=useState("");
   const [aceSlot,setAceSlot]=useState("");
   const [participants,setParticipants]=useState([]);
-  const [editBonuses,setEditBonuses]=useState({});
   const roster=championRoster(save,players);
   const heirs=(stage.heirs||[]).filter(h=>!h.dead);
   const doHeirLottery=()=>run(async()=>{
@@ -67,9 +66,6 @@ export default function GenlockeExtras({save,persist,run}){
     await persist(updated);
     setArena("");setAceSlot("");setParticipants([]);
   });
-  const setDetail=(recordId,number,value)=>run(async()=>{
-    await persist(setWheelEffectDetail(save,recordId,number,value));
-  });
   return <div style={{display:"grid",gap:12}}>
     {rules.heirLottery&&g.currentIndex<g.editions.length-1&&
       <section style={panel}>
@@ -95,6 +91,7 @@ export default function GenlockeExtras({save,persist,run}){
         {players>1&&<p style={{textAlign:"center",fontSize:13,color:"#b4c6e5"}}>{Array.from({length:players},(_,i)=>"Spieler "+(i+1)+": "+(stage.starterDraws?.[i]?.chosen||"noch offen")).join(" · ")}</p>}
         {spinning?<p role="status" style={{textAlign:"center"}}>Das Rad dreht sich …</p>:savedDraw&&<p role="status" style={{textAlign:"center",fontSize:24,color:"#ffdc8c"}}>Ausgelost: <strong>{savedDraw.chosen}</strong></p>}
       </section>}
+    {rules.wheel&&<EffectWheel key={stage.id} save={save} persist={persist} run={run}/>}
     {(rules.heirGym||rules.sameAce)&&<section style={panel}>
       <h3>Arena-Protokoll {rules.sameAce&&"(Same Ace)"}</h3>
       <p>Für jede Arena darfst du ein neues Ace-Paar auswählen. Die Teilnahme der Erben wird pro Arena festgehalten.</p>
@@ -112,35 +109,5 @@ export default function GenlockeExtras({save,persist,run}){
       </div>}
       <button style={action} onClick={doArena}>Arena dokumentieren</button>
     </section>}
-    {(g.wheelHistory||[]).some(rec=>rec.stageIndex===g.currentIndex)&&
-      <section style={panel}>
-        <h3>Glücksrad-Ergebnisse</h3>
-        <p>Bei Zufallsergebnissen wird der Name direkt gezogen. Bei „Wählen“ suchst du ihn in der vollständigen Liste. Anschließend setzt du den Bonus selbst im ROM-Spielstand um.</p>
-        {(g.wheelHistory||[]).filter(rec=>rec.stageIndex===g.currentIndex).map(rec=><div key={rec.id} style={{borderTop:"1px solid #425371",padding:"10px 0"}}>
-          <b>Spieler {rec.player+1} · {rec.pokemon}</b>
-          {rec.effects.map((id,i)=>{
-            const kind=WHEEL_RESULTS.find(x=>x.id===id);
-            const fixed=rec.details?.[i];
-            if(id==="death"||id==="nothing"||id==="risk"||id==="jackpot"||id==="shiny")
-              return <p key={i}>{kind?.label||id}</p>;
-            return <div key={i} style={{marginTop:10}}>
-              <div style={{color:"#d7e6ff",fontWeight:850}}>{kind?.label||id}</div>
-              {fixed
-                ?<div style={{color:"#b8eecc",fontWeight:950,fontSize:17,marginTop:5}}>{fixed}</div>
-                :id==="randomAbility"?<p>Bitte oben das Fähigkeitsrad drehen.</p>:WHEEL_REWARD_KINDS[id]
-                  ?<WheelRewardChoice genlocke={g} effectId={id}
-                      onSave={value=>setDetail(rec.id,i,value)}/>
-                  :<div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:6}}>
-                    <input style={field} aria-label={"Bonus "+id}
-                      value={editBonuses[rec.id+":"+i]||""}
-                      onChange={e=>setEditBonuses(d=>({...d,[rec.id+":"+i]:e.target.value}))}
-                      placeholder="IV / gewünschter Wert"/>
-                    <button style={action}
-                      onClick={()=>setDetail(rec.id,i,editBonuses[rec.id+":"+i])}>Speichern</button>
-                  </div>}
-            </div>;
-          })}
-        </div>)}
-      </section>}
   </div>;
 }
