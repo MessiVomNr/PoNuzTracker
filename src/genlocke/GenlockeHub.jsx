@@ -9,7 +9,6 @@ import FullWipeModal from "../components/FullWipeModal";
 import { RULE_OPTIONS, RULE_GROUPS, CATEGORY_LIMITS, CategoryLimitControl } from "./GenlockeSetup";
 import GenlockeExtras from "./GenlockeExtras";
 import WheelGenerationSettings from "./WheelGenerationSettings";
-import EffectWheel from "./EffectWheel";
 import { validateTeamRules } from "./ruleValidation";
 import GenlockePokemonSelect from "./GenlockePokemonSelect";
 
@@ -207,7 +206,6 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
             </div>
             <button style={{...btn,background:"#267855"}} onClick={finish}>Run gewonnen – nächste Edition</button>
           </section>
-          {g.rules.wheel && <EffectWheel key={stage.id} save={save} persist={persist} run={run}/>}
           <section style={frame}><h2>Tod eintragen</h2>
             {playerCount>1&&<label>Spieler <select style={btn} value={deathPlayer} onChange={e=>setDeathPlayer(Number(e.target.value))}><option value={0}>Spieler 1</option><option value={1}>Spieler 2</option></select></label>}
             <input style={btn} placeholder="Pokémon" value={deathName} onChange={e=>setDeathName(e.target.value)}/>
