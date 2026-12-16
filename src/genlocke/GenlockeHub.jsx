@@ -9,7 +9,7 @@ import FullWipeModal from "../components/FullWipeModal";
 import { RULE_OPTIONS, RULE_GROUPS, CATEGORY_LIMITS, CategoryLimitControl } from "./GenlockeSetup";
 import GenlockeExtras from "./GenlockeExtras";
 import WheelGenerationSettings from "./WheelGenerationSettings";
-import WheelRewardReveal from "./WheelRewardReveal";
+import EffectWheel from "./EffectWheel";
 import { validateTeamRules } from "./ruleValidation";
 import GenlockePokemonSelect from "./GenlockePokemonSelect";
 
@@ -207,46 +207,7 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
             </div>
             <button style={{...btn,background:"#267855"}} onClick={finish}>Run gewonnen – nächste Edition</button>
           </section>
-          <section style={frame}>
-            <h2>Belohnungs- & Effektrad</h2>
-            {g.rules.wheel ? <>
-              <p>Dieses Rad zieht einen Bonus oder Malus für einen Erben oder den Starter der aktuellen Edition. Die Gewichte legst du unter Regeln fest. Alle Ergebnisse werden gespeichert.</p>
-              <style>{`@keyframes gl-wheel-spin {0% {transform: rotate(0deg) scale(.9)} 85% {transform: rotate(1400deg) scale(1.03)} 100% {transform: rotate(1440deg) scale(1)}}`}</style>
-              <div style={{display:"flex",gap:16,alignItems:"center",flexWrap:"wrap"}}>
-                <div key={wheelResult?.id||stage.wheelTargetDraws?.[wheelPlayer]?.at||"idle"} style={{
-                  height:140,width:140,borderRadius:"50%",border:"7px solid #d9b66b",
-                  background:"conic-gradient(#7b476c 0 14%,#668ec4 14% 28%,#409f8b 28% 42%,#b47652 42% 56%,#b89d51 56% 70%,#755bac 70% 84%,#376b85 84% 100%)",
-                  boxShadow:"0 0 24px #9f8a5a66",
-                  animation: wheelSpun||stage.wheelTargetDraws?.[wheelPlayer]?"gl-wheel-spin 1.7s ease-out":"none"
-                }}/>
-                <div style={{display:"grid",gap:8,minWidth:240,flex:1}}>
-                  {playerCount>1&&<label>Spieler <select style={btn} value={wheelPlayer} onChange={e=>{setWheelPlayer(Number(e.target.value));setWheelSpun(false);setWheelResult(null);}}><option value={0}>Spieler 1</option><option value={1}>Spieler 2</option></select></label>}
-                  {g.rules.wheelMode==="oneRandom"&&activeHeirs.filter(h=>h.player===wheelPlayer).length>1?
-                    <div style={{display:"grid",gap:8}}>
-                      <button style={btn} disabled={!!stage.wheelTargetDraws?.[wheelPlayer]} onClick={doWheelTarget}>1. Erbenrad drehen</button>
-                      {stage.wheelTargetDraws?.[wheelPlayer]&&<div style={{color:"#ffd76c"}}>
-                        Ausgelost: <strong>{stage.wheelTargetDraws[wheelPlayer].pokemon}</strong>
-                      </div>}
-                    </div>:
-                    activeHeirs.filter(h=>h.player===wheelPlayer).length?
-                    <label>Erbe
-                      <select style={btn} value={target} disabled={g.rules.wheelMode==="oneRandom"} onChange={e=>{setTarget(e.target.value);setWheelSpun(false);}}>
-                        <option value="">Bitte wählen</option>
-                        {activeHeirs.filter(h=>h.player===wheelPlayer).map((h,i)=><option key={i} value={h.pokemon}>{h.pokemon}</option>)}
-                      </select>
-                    </label>:
-                    g.rules.wheelWithoutHeir?<GenlockePokemonSelect edition={stage.edition} value={target} onChange={setTarget} placeholder="Starter der aktuellen Edition suchen …"/>:<p>Keine Erben verfügbar.</p>}
-                  <button style={{...btn,background:"#ae8140"}} onClick={doWheel}>Effektrad drehen</button>
-                </div>
-              </div>
-              {wheelResult&&<div style={{...frame,marginTop:14,borderColor:"#e0be65"}}>
-                <h3 style={{margin:"0 0 10px"}}>{wheelResult.pokemon} – Glücksrad-Ergebnis</h3>
-                <WheelRewardReveal record={wheelResult} genlocke={g}/>
-                <p style={{fontSize:13,color:"#b4c6e5"}}>Zufallsergebnisse werden automatisch gespeichert. Selbst gewählte Boni findest du unter „Glücksrad-Ergebnisse“.</p>
-              </div>}
-              {(g.wheelHistory||[]).filter(x=>x.stageIndex===g.currentIndex).map(h=><div key={h.id} style={{borderBottom:"1px solid #39455c",padding:"6px 0"}}>Spieler {h.player+1}: {h.pokemon} – {h.effects.join(", ")}</div>)}
-            </>:<p>In den Regeln deaktiviert.</p>}
-          </section>
+          {g.rules.wheel && <EffectWheel key={stage.id} save={save} persist={persist} run={run}/>}
           <section style={frame}><h2>Tod eintragen</h2>
             {playerCount>1&&<label>Spieler <select style={btn} value={deathPlayer} onChange={e=>setDeathPlayer(Number(e.target.value))}><option value={0}>Spieler 1</option><option value={1}>Spieler 2</option></select></label>}
             <input style={btn} placeholder="Pokémon" value={deathName} onChange={e=>setDeathName(e.target.value)}/>
