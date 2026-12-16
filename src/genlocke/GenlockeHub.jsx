@@ -176,7 +176,7 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
           <GenlockeExtras save={save} persist={persist} run={run}/>
           <section style={frame}>
             <h2>Generation abschließen</h2>
-            <p>Die Ruhmeshalle wird aus dem aktuellen Team übernommen. Wähle die Erben vor dem Abschluss.</p>
+            <p>Die Ruhmeshalle wird aus dem aktuellen Team übernommen. Falls Erben aktiviert sind, wähle sie vor dem Abschluss.</p>
             <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
               {Array.from({length:6},(_,slot)=>({slot,pokemon:teams.map(t=>t[slot]||"")})).map(({slot,pokemon})=>pokemon.some(Boolean)&&<div key={slot} style={{...frame,minWidth:145,textAlign:"center"}}>
                 {pokemon.map((name,i)=>name&&<div key={i}>{sprite(name,stage.edition)&&<img src={sprite(name,stage.edition)} alt={name} width="60"/>}<div>{playerCount>1?"P"+(i+1)+": ":""}{name}</div></div>)}
@@ -205,12 +205,12 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
                 </label>
               </div>)}
             </div>
-            <button style={{...btn,background:"#267855"}} onClick={finish}>Generation abschließen</button>
+            <button style={{...btn,background:"#267855"}} onClick={finish}>Run gewonnen – nächste Edition</button>
           </section>
           <section style={frame}>
-            <h2>Glücksrad</h2>
+            <h2>Belohnungs- & Effektrad</h2>
             {g.rules.wheel ? <>
-              <p>Pro Spieler gelten die konfigurierten Drehlimits. Alle Ergebnisse werden dauerhaft protokolliert.</p>
+              <p>Dieses Rad zieht einen Bonus oder Malus für einen Erben oder den Starter der aktuellen Edition. Die Gewichte legst du unter Regeln fest. Alle Ergebnisse werden gespeichert.</p>
               <style>{`@keyframes gl-wheel-spin {0% {transform: rotate(0deg) scale(.9)} 85% {transform: rotate(1400deg) scale(1.03)} 100% {transform: rotate(1440deg) scale(1)}}`}</style>
               <div style={{display:"flex",gap:16,alignItems:"center",flexWrap:"wrap"}}>
                 <div key={wheelResult?.id||stage.wheelTargetDraws?.[wheelPlayer]?.at||"idle"} style={{
@@ -235,8 +235,8 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
                         {activeHeirs.filter(h=>h.player===wheelPlayer).map((h,i)=><option key={i} value={h.pokemon}>{h.pokemon}</option>)}
                       </select>
                     </label>:
-                    g.rules.wheelWithoutHeir?<input style={btn} placeholder="Starter der nächsten Edition" value={target} onChange={e=>setTarget(e.target.value)}/>:<p>Keine Erben verfügbar.</p>}
-                  <button style={{...btn,background:"#ae8140"}} onClick={doWheel}>2. Effektrad drehen</button>
+                    g.rules.wheelWithoutHeir?<GenlockePokemonSelect edition={stage.edition} value={target} onChange={setTarget} placeholder="Starter der aktuellen Edition suchen …"/>:<p>Keine Erben verfügbar.</p>}
+                  <button style={{...btn,background:"#ae8140"}} onClick={doWheel}>Effektrad drehen</button>
                 </div>
               </div>
               {wheelResult&&<div style={{...frame,marginTop:14,borderColor:"#e0be65"}}>
@@ -264,7 +264,7 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
                   await deleteGenlockeRoom(roomId);
                   localStorage.removeItem("activeDuoRoomId");
                   nav("/duo");
-                })}>Duo-Genlocke löschen (Host)</button>}}
+                })}>Duo-Genlocke löschen (Host)</button>}
             </div>
           </section>
           <button style={{...btn,background:"#a82c34",padding:18,fontSize:22,fontWeight:900}} onClick={wipe}>FULLWIPE</button>
