@@ -43,7 +43,7 @@ export default function GenlockeExtras({save,persist,run}){
   });
   const resetStarterWheel=()=>run(async()=>{
     if(spinning)return;
-    if(savedDraw){if(!window.confirm("Starter-Ergebnis dieses Spielers zurücksetzen?"))return;const next=JSON.parse(JSON.stringify(save));delete next.genlocke.stages[g.currentIndex].starterDraws[lotteryPlayer];await persist(next);}
+    if(savedDraw){const next=JSON.parse(JSON.stringify(save));delete next.genlocke.stages[g.currentIndex].starterDraws[lotteryPlayer];await persist(next);}
     setStarters(["","",""]);setSpin(null);
   });
   const doStarter=()=>run(async()=>{
