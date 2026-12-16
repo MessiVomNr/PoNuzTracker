@@ -5,6 +5,7 @@ import { WHEEL_CATALOG } from "./wheelCatalog";
 export const CLASSIC_EDITIONS = ["Feuerrot", "Smaragd", "HeartGold", "Platin", "Schwarz 2", "X", "Ultrasonne"];
 export const GENLOCKE_PRESETS_KEY = "genlocke-rule-presets-v1";
 export const WHEEL_RESULTS = [
+  { id: "shiny", label: "Shiny", weight: 5, positive: true },
   { id: "death", label: "Tod", weight: 5, positive: false },
   { id: "ability", label: "Fähigkeit wählen", weight: 10, positive: true },
   { id: "randomAbility", label: "Zufallsfähigkeit", weight: 10, positive: true },
@@ -589,7 +590,7 @@ export function availableWheelResults(g) {
   return WHEEL_RESULTS.map(r=>{
     const catalogKind=WHEEL_REWARD_KINDS[r.id];
     const hasEntries=!catalogKind || wheelCatalogOptions(g,r.id).length>0;
-    const allowedByMechanics=!(editionGeneration<2 && ["item","randomItem"].includes(r.id)) &&
+    const allowedByMechanics=!(editionGeneration<2 && ["item","randomItem","shiny"].includes(r.id)) &&
       !(editionGeneration<3 && ["ability","randomAbility","nature","randomNature"].includes(r.id));
     return {...r, weight:allowedByMechanics&&hasEntries
       ? Number(weights[r.id]??r.weight):0};
@@ -613,7 +614,7 @@ export function resolveWheel(g, pokemon, player = 0, random = Math.random) {
     if(id==="randomIv"||id==="ivCurse"){
       details[index]=IV_NAMES[Math.floor(random()*IV_NAMES.length)]+(id==="ivCurse"?" = 0 IV":" = 31 IV");
     }
-    if(["randomAbility","randomItem","randomMove","randomNature"].includes(id)){
+    if(["randomItem","randomMove","randomNature"].includes(id)){
       const pool=wheelCatalogOptions(next,id);
       if(!pool.length) throw new Error("Keine passenden Ergebnisse für die ausgewählten Generationen.");
       details[index]=pool[Math.floor(random()*pool.length)][1];
