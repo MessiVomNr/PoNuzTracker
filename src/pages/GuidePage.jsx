@@ -26,6 +26,9 @@ function GuidePage() {
   // ===== Effektive Edition/Gen (Duo gewinnt) =====
   const effectiveEdition = isDuo ? (duoSave?.edition || "") : currentSave.edition || "";
   const gen = getGenFromEdition(effectiveEdition);
+  const genlocke = isDuo ? duoSave?.genlocke : currentSave.genlocke;
+  const stageId = genlocke?.stages?.[genlocke.currentIndex]?.id;
+  const stageSuffix = stageId ? `_stage_${stageId}` : "";
 
   // ===== Guide/LevelCaps =====
   const guide = guideByGen[gen] || [];
@@ -39,7 +42,7 @@ function GuidePage() {
   const vms = genData?.vms || [];
 
   // ===== Regeln (bleiben lokal im Save – wie bei dir) =====
-  const [rules, setRules] = useState(currentSave.rules || []);
+  const [rules, setRules] = useState(Array.isArray(currentSave.rules)?currentSave.rules:[]);
   const [newRule, setNewRule] = useState("");
 
   // ===== Guide Fortschritt =====
@@ -50,9 +53,9 @@ function GuidePage() {
 
   // ===== Checklist Storage Keys =====
   const storageBaseKey = useMemo(() => {
-    if (isDuo) return `guidecheck_duo_${activeDuoRoomId}_gen_${gen}`;
-    return `guidecheck_save_${activeSave}_gen_${gen}`;
-  }, [isDuo, activeDuoRoomId, activeSave, gen]);
+    if (isDuo) return `guidecheck_duo_${activeDuoRoomId}${stageSuffix}_gen_${gen}`;
+    return `guidecheck_save_${activeSave}${stageSuffix}_gen_${gen}`;
+  }, [isDuo, activeDuoRoomId, activeSave, gen, stageSuffix]);
 
   // ===== Checklists (Sets) =====
   const [checkedLevelCaps, setCheckedLevelCaps] = useState(() => new Set());
@@ -61,17 +64,17 @@ function GuidePage() {
 
   // ===== Load saved progress (Guide steps + checklists) =====
   useEffect(() => {
-    const keySteps = isDuo ? `guideProgress_duo_${activeDuoRoomId}` : `guideProgress_${activeSave}`;
+    const keySteps = isDuo ? `guideProgress_duo_${activeDuoRoomId}${stageSuffix}` : `guideProgress_${activeSave}${stageSuffix}`;
     const saved = localStorage.getItem(keySteps);
-    if (saved) setCompletedSteps(JSON.parse(saved));
+    try {const steps=JSON.parse(saved||"[]");setCompletedSteps(Array.isArray(steps)?steps:[]);}catch{setCompletedSteps([]);}
 
     const savedChecksRaw = localStorage.getItem(storageBaseKey);
     if (savedChecksRaw) {
       try {
         const parsed = JSON.parse(savedChecksRaw);
-        setCheckedLevelCaps(new Set(parsed?.levelcaps || []));
-        setCheckedVMs(new Set(parsed?.vms || []));
-        setCheckedTMs(new Set(parsed?.tms || []));
+        setCheckedLevelCaps(new Set(Array.isArray(parsed?.levelcaps)?parsed.levelcaps:[]));
+        setCheckedVMs(new Set(Array.isArray(parsed?.vms)?parsed.vms:[]));
+        setCheckedTMs(new Set(Array.isArray(parsed?.tms)?parsed.tms:[]));
       } catch {
         setCheckedLevelCaps(new Set());
         setCheckedVMs(new Set());
@@ -82,7 +85,7 @@ function GuidePage() {
       setCheckedVMs(new Set());
       setCheckedTMs(new Set());
     }
-  }, [isDuo, activeDuoRoomId, activeSave, storageBaseKey]);
+  }, [isDuo, activeDuoRoomId, activeSave, storageBaseKey, stageSuffix]);
 
   const persistChecks = (next) => {
     localStorage.setItem(storageBaseKey, JSON.stringify(next));
@@ -95,7 +98,7 @@ function GuidePage() {
 
     setCompletedSteps(newSteps);
 
-    const keySteps = isDuo ? `guideProgress_duo_${activeDuoRoomId}` : `guideProgress_${activeSave}`;
+    const keySteps = isDuo ? `guideProgress_duo_${activeDuoRoomId}${stageSuffix}` : `guideProgress_${activeSave}${stageSuffix}`;
     localStorage.setItem(keySteps, JSON.stringify(newSteps));
   };
 
@@ -181,7 +184,7 @@ function GuidePage() {
 
       <style>{HIDE_SCROLL_CSS}</style>
 
-      <button onClick={() => navigate("/table")} style={backBtn}>
+      <button onClick={() => navigate(genlocke?"/genlocke":"/table")} style={backBtn}>
         Zurück zur Encounter-Tabelle
       </button>
 
