@@ -782,11 +782,13 @@ const nameToDexId = useMemo(() => {
   // ===== Level-Cap (aus GuidePage-Checklist) =====
   const levelCaps = levelCapsByGen[gen] || [];
 
+  const stageId = genlocke?.stages?.[genlocke.currentIndex]?.id;
+  const stageSuffix = stageId ? `_stage_${stageId}` : "";
   const levelCapsProgressKey = useMemo(() => {
     if (!gen) return "";
-    if (isDuo) return `guidecheck_duo_${activeDuoRoomId}_gen_${gen}`;
-    return `guidecheck_save_${activeSave}_gen_${gen}`;
-  }, [isDuo, activeDuoRoomId, activeSave, gen]);
+    if (isDuo) return `guidecheck_duo_${activeDuoRoomId}${stageSuffix}_gen_${gen}`;
+    return `guidecheck_save_${activeSave}${stageSuffix}_gen_${gen}`;
+  }, [isDuo, activeDuoRoomId, activeSave, gen, stageSuffix]);
 
   const idForLevelCap = (cap) => `${cap.order}|${cap.name}|${cap.level}`;
 
