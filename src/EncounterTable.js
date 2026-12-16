@@ -2782,8 +2782,8 @@ const headerRow = {
   alignItems: "center",
   justifyContent: "flex-end",
   gap: 12,
-  marginTop: -20,
-  marginBottom: -30,
+  marginTop: 8,
+  marginBottom: 10,
   minHeight: 34,
 };
 
