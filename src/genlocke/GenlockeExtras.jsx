@@ -121,13 +121,13 @@ export default function GenlockeExtras({save,persist,run}){
           {rec.effects.map((id,i)=>{
             const kind=WHEEL_RESULTS.find(x=>x.id===id);
             const fixed=rec.details?.[i];
-            if(id==="death"||id==="nothing"||id==="risk"||id==="jackpot")
+            if(id==="death"||id==="nothing"||id==="risk"||id==="jackpot"||id==="shiny")
               return <p key={i}>{kind?.label||id}</p>;
             return <div key={i} style={{marginTop:10}}>
               <div style={{color:"#d7e6ff",fontWeight:850}}>{kind?.label||id}</div>
               {fixed
                 ?<div style={{color:"#b8eecc",fontWeight:950,fontSize:17,marginTop:5}}>{fixed}</div>
-                :WHEEL_REWARD_KINDS[id]
+                :id==="randomAbility"?<p>Bitte oben das Fähigkeitsrad drehen.</p>:WHEEL_REWARD_KINDS[id]
                   ?<WheelRewardChoice genlocke={g} effectId={id}
                       onSave={value=>setDetail(rec.id,i,value)}/>
                   :<div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:6}}>
