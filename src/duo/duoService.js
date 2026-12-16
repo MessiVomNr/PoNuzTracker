@@ -50,7 +50,7 @@ function defaultSave({ edition = "Rot", linkMode = "duo", title = "" } = {}) {
   };
 }
 
-export async function createDuoRoom({ displayName, edition, linkMode, title, avatar }) {
+export async function createDuoRoom({ displayName, edition, linkMode, title, avatar, genlocke = null }) {
   if (!db) throw new Error("Firestore (db) ist null. Prüfe Firebase ENV / Config.");
   const user = await ensureAnonAuth();
 
@@ -69,7 +69,8 @@ export async function createDuoRoom({ displayName, edition, linkMode, title, ava
   };
 
   const payload = {
-    save: defaultSave({ edition, linkMode, title }),
+    save: {...defaultSave({ edition, linkMode, title }), ...(genlocke ? {genlocke} : {})},
+    createdByUid: user.uid,
     players: {
       [user.uid]: player,
     },
@@ -174,4 +175,9 @@ export async function touchDuoPresence(roomId, { online, displayName } = {}) {
   }
 
   await updateDoc(ref, patch);
+}
+
+export async function deleteGenlockeRoom(roomId) {
+ const user=await ensureAnonAuth();const ref=roomRef(String(roomId||"").trim().toUpperCase());
+ await runTransaction(db,async tx=>{const snap=await tx.get(ref);if(!snap.exists()||!snap.data().save?.genlocke)throw new Error("Genlocke fehlt.");if(snap.data().createdByUid!==user.uid)throw new Error("Nur der Host darf die Genlocke löschen.");tx.delete(ref);});
 }
