@@ -597,7 +597,7 @@ export function availableWheelResults(g) {
   });
 }
 
-export function resolveWheel(g, pokemon, player = 0, random = Math.random) {
+export function resolveWheel(g, pokemon, player = 0, random = Math.random, deferDetails = false) {
   const next = copy(g);
   const results = availableWheelResults(next);
   const result = spinWeighted(results, random);
@@ -611,6 +611,7 @@ export function resolveWheel(g, pokemon, player = 0, random = Math.random) {
   }
   const details={};
   effects.forEach((id,index)=>{
+    if(deferDetails)return;
     if(id==="randomIv"||id==="ivCurse"){
       details[index]=IV_NAMES[Math.floor(random()*IV_NAMES.length)]+(id==="ivCurse"?" = 0 IV":" = 31 IV");
     }
