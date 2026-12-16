@@ -41,11 +41,11 @@ export default function GenlockeExtras({save,persist,run}){
     if(!window.confirm("Erben zufällig auslosen? Diese Auswahl ist danach endgültig."))return;
     await persist(drawChampionLottery(save,players));
   });
-  const resetStarterWheel=()=>{
+  const resetStarterWheel=()=>run(async()=>{
     if(spinning)return;
+    if(savedDraw){if(!window.confirm("Starter-Ergebnis dieses Spielers zurücksetzen?"))return;const next=JSON.parse(JSON.stringify(save));delete next.genlocke.stages[g.currentIndex].starterDraws[lotteryPlayer];await persist(next);}
     setStarters(["","",""]);setSpin(null);
-    if(players>1)setLotteryPlayer(p=>(p+1)%players);
-  };
+  });
   const doStarter=()=>run(async()=>{
     if(spinning||savedDraw)return;
     const options=starters.map((name,i)=>name.trim()||POSITIONS[i]);
@@ -82,7 +82,7 @@ export default function GenlockeExtras({save,persist,run}){
     {rules.starterLottery&&
       <section style={panel}>
         <h3>Starter-Glücksrad</h3>
-        <p>Trage optional die drei Starter ein oder lose direkt Links, Mitte und Rechts aus. Jede Position hat dieselbe Chance. Pro Spieler und Edition ist eine Ziehung möglich.</p>
+        <p>Trage optional die drei Starter ein oder lose direkt Links, Mitte und Rechts aus. Jede Position hat dieselbe Chance. Das Ergebnis kann über Rad resetten erneut ausgelost werden.</p>
         {players>1&&<label>Spieler <select style={field} disabled={spinning} value={lotteryPlayer} onChange={e=>{setLotteryPlayer(Number(e.target.value));setStarters(["","",""]);setSpin(null);}}><option value={0}>Spieler 1</option><option value={1}>Spieler 2</option></select></label>}
         <StarterWheel options={wheelOptions} edition={stage.edition} rotation={wheelRotation} animate={!!visibleSpin&&visibleSpin.rotation>0}/>
         {!savedDraw&&!spinning&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(170px,100%),1fr))",gap:14,marginBottom:24}}>
@@ -90,7 +90,7 @@ export default function GenlockeExtras({save,persist,run}){
         </div>}
         <div style={{display:"flex",justifyContent:"center",alignItems:"center",flexWrap:"wrap",gap:12,paddingTop:16,marginTop:8,clear:"both"}}>
           {!savedDraw&&<button type="button" disabled={spinning} style={{...action,margin:0,padding:"12px 30px"}} onClick={doStarter}>Starterrad drehen</button>}
-          {(!savedDraw||players>1)&&<button type="button" disabled={spinning} style={{...action,margin:0,padding:"12px 24px"}} onClick={resetStarterWheel}>{savedDraw&&players>1?"Rad resetten · Teampartner":"Rad resetten"}</button>}
+          {<button type="button" disabled={spinning} style={{...action,margin:0,padding:"12px 24px"}} onClick={resetStarterWheel}>Rad resetten</button>}
         </div>
         {players>1&&<p style={{textAlign:"center",fontSize:13,color:"#b4c6e5"}}>{Array.from({length:players},(_,i)=>"Spieler "+(i+1)+": "+(stage.starterDraws?.[i]?.chosen||"noch offen")).join(" · ")}</p>}
         {spinning?<p role="status" style={{textAlign:"center"}}>Das Rad dreht sich …</p>:savedDraw&&<p role="status" style={{textAlign:"center",fontSize:24,color:"#ffdc8c"}}>Ausgelost: <strong>{savedDraw.chosen}</strong></p>}
