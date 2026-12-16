@@ -1,9 +1,22 @@
 import React, {useState} from "react";
+import {versionToPokedex} from "../data/versionToPokedex";
 import {championRoster, drawChampionLottery, drawStarterLottery, recordArenaChoice,
   setWheelEffectDetail, WHEEL_RESULTS, WHEEL_REWARD_KINDS} from "./core";
 import WheelRewardChoice from "./WheelRewardChoice";
 import GenlockePokemonSelect from "./GenlockePokemonSelect";
 
+const POSITIONS=["Links","Mitte","Rechts"];
+const spriteFor=(name,edition)=>{const entry=Object.entries(versionToPokedex[edition]||{}).find(([,v])=>v===name);return entry?"https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/"+entry[0].replace("pokedex","")+".png":null;};
+function StarterWheel({options,edition,rotation,animate}){
+ const colors=["#386c9e","#356d66","#77508d"];
+ return <div style={{position:"relative",width:"min(100%,520px)",aspectRatio:"1",margin:"24px auto"}}>
+ <svg viewBox="0 0 400 400" style={{width:"100%",height:"100%",overflow:"visible"}}>
+ <g style={{transformOrigin:"200px 200px",transform:`rotate(${rotation}deg)`,transition:animate?"transform 4.5s cubic-bezier(.12,.75,.12,1)":"none"}}>
+ {options.map((name,i)=>{const point=a=>[200+190*Math.sin(a*Math.PI/180),200-190*Math.cos(a*Math.PI/180)];const [x1,y1]=point(i*120-60),[x2,y2]=point(i*120+60);const a=i*120*Math.PI/180,x=200+112*Math.sin(a),y=200-112*Math.cos(a);const src=spriteFor(name,edition);return <g key={i}><path d={`M200 200 L${x1} ${y1} A190 190 0 0 1 ${x2} ${y2} Z`} fill={colors[i]} stroke="#d3e2f5" strokeWidth="2"/><g transform={`translate(${x} ${y}) rotate(${i*120})`}>{src&&<image href={src} x="-48" y="-62" width="96" height="96"/>}<text x="0" y={src?40:5} textAnchor="middle" fill="white" fontSize="16" fontWeight="bold">{name}</text></g></g>;})}
+ <circle cx="200" cy="200" r="190" fill="none" stroke="#92b9e8" strokeWidth="8"/><circle cx="200" cy="200" r="20" fill="#162844" stroke="#d3e2f5" strokeWidth="3"/>
+ </g><path d="M183 0 L217 0 L200 34 Z" fill="#f3ce77" stroke="#473915" strokeWidth="2"/>
+ </svg></div>;
+}
 const panel={background:"#14223b",border:"1px solid #3c5070",borderRadius:12,padding:14};
 const field={background:"#182a46",color:"#edf4ff",border:"1px solid #7188ab",padding:"8px 10px",borderRadius:8,maxWidth:"100%"};
 const action={...field,background:"#2d496a",cursor:"pointer"};
@@ -12,6 +25,12 @@ export default function GenlockeExtras({save,persist,run}){
   const players=g.mode==="duo"?2:1;
   const [lotteryPlayer,setLotteryPlayer]=useState(0);
   const [starters,setStarters]=useState(["","",""]);
+  const [spin,setSpin]=useState(null);
+  const [spinning,setSpinning]=useState(false);
+  const savedDraw=stage.starterDraws?.[lotteryPlayer];
+  const visibleSpin=spin?.stageId===stage.id&&spin?.player===lotteryPlayer?spin:null;
+  const wheelOptions=visibleSpin?.options||savedDraw?.options||starters.map((name,i)=>name||POSITIONS[i]);
+  const wheelRotation=visibleSpin?.rotation??(savedDraw?360-120*savedDraw.options.indexOf(savedDraw.chosen):0);
   const [arena,setArena]=useState("");
   const [aceSlot,setAceSlot]=useState("");
   const [participants,setParticipants]=useState([]);
@@ -23,9 +42,18 @@ export default function GenlockeExtras({save,persist,run}){
     await persist(drawChampionLottery(save,players));
   });
   const doStarter=()=>run(async()=>{
-    const next=drawStarterLottery(save,lotteryPlayer,starters);
-    await persist(next.save);
-    setStarters(["","",""]);
+    if(spinning||savedDraw)return;
+    const options=starters.map((name,i)=>name.trim()||POSITIONS[i]);
+    const next=drawStarterLottery(save,lotteryPlayer,options);
+    const winner=options.indexOf(next.chosen);
+    setSpinning(true);
+    try{
+      setSpin({stageId:stage.id,player:lotteryPlayer,options,rotation:0,chosen:next.chosen});
+      await persist(next.save);
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      setSpin({stageId:stage.id,player:lotteryPlayer,options,rotation:2160+360-winner*120,chosen:next.chosen});
+      await new Promise(resolve=>setTimeout(resolve,4600));
+    }finally{setSpinning(false);}
   });
   const doArena=()=>run(async()=>{
     const updated=recordArenaChoice(save,{
@@ -48,19 +76,15 @@ export default function GenlockeExtras({save,persist,run}){
       </section>}
     {rules.starterLottery&&
       <section style={panel}>
-        <h3>Starter-Lotterie</h3>
-        <p>Trage die drei tatsächlich randomisierten Starter deiner aktuellen Edition ein. Pro Spieler gibt es nur eine Ziehung.</p>
-        {players>1&&<label>Spieler <select style={field} value={lotteryPlayer} onChange={e=>setLotteryPlayer(Number(e.target.value))}><option value={0}>Spieler 1</option><option value={1}>Spieler 2</option></select></label>}
-        {stage.starterDraws?.[lotteryPlayer]
-          ?<p style={{color:"#ffdc8c"}}>Ausgelost: <strong>{stage.starterDraws[lotteryPlayer].chosen}</strong></p>
-          :<div style={{display:"flex",gap:7,flexWrap:"wrap",alignItems:"center"}}>
-            {starters.map((mon,i)=><div key={i} style={{flex:"1 1 190px",minWidth:175}}>
-              <GenlockePokemonSelect edition={stage.edition} value={mon}
-                onChange={value=>setStarters(arr=>arr.map((v,j)=>j===i?value:v))}
-                placeholder={"Starter "+(i+1)+" suchen …"} ariaLabel={"Starter "+(i+1)}/>
-            </div>)}
-            <button style={action} onClick={doStarter}>Starter auslosen</button>
-          </div>}
+        <h3>Starter-Glücksrad</h3>
+        <p>Trage optional die drei Starter ein oder lose direkt Links, Mitte und Rechts aus. Jede Position hat dieselbe Chance. Pro Spieler und Edition ist eine Ziehung möglich.</p>
+        {players>1&&<label>Spieler <select style={field} disabled={spinning} value={lotteryPlayer} onChange={e=>{setLotteryPlayer(Number(e.target.value));setStarters(["","",""]);setSpin(null);}}><option value={0}>Spieler 1</option><option value={1}>Spieler 2</option></select></label>}
+        <StarterWheel options={wheelOptions} edition={stage.edition} rotation={wheelRotation} animate={!!visibleSpin&&visibleSpin.rotation>0}/>
+        {!savedDraw&&!spinning&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:10}}>
+          {starters.map((mon,i)=><div key={i}><strong>{POSITIONS[i]}</strong><GenlockePokemonSelect edition={stage.edition} value={mon} onChange={value=>setStarters(arr=>arr.map((v,j)=>j===i?value:v))} placeholder="Pokémon suchen …" ariaLabel={POSITIONS[i]}/></div>)}
+        </div>}
+        {!savedDraw&&!spinning&&<button style={{...action,display:"block",margin:"18px auto",padding:"12px 30px"}} onClick={doStarter}>Starterrad drehen</button>}
+        {spinning?<p role="status" style={{textAlign:"center"}}>Das Rad dreht sich …</p>:savedDraw&&<p role="status" style={{textAlign:"center",fontSize:24,color:"#ffdc8c"}}>Ausgelost: <strong>{savedDraw.chosen}</strong></p>}
       </section>}
     {(rules.heirGym||rules.sameAce)&&<section style={panel}>
       <h3>Arena-Protokoll {rules.sameAce&&"(Same Ace)"}</h3>
