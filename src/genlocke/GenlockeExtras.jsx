@@ -21,7 +21,7 @@ function StarterWheel({options,edition,rotation,animate}){
 const panel={background:"#14223b",border:"1px solid #3c5070",borderRadius:12,padding:14};
 const field={background:"#182a46",color:"#edf4ff",border:"1px solid #7188ab",padding:"8px 10px",borderRadius:8,maxWidth:"100%"};
 const action={...field,background:"#2d496a",cursor:"pointer"};
-export default function GenlockeExtras({save,persist,run}){
+export default function GenlockeExtras({save,persist,run,askConfirm}){
   const g=save.genlocke,stage=g.stages[g.currentIndex],rules=g.rules;
   const players=g.mode==="duo"?2:1;
   const [lotteryPlayer,setLotteryPlayer]=useState(0);
@@ -38,7 +38,7 @@ export default function GenlockeExtras({save,persist,run}){
   const roster=championRoster(save,players);
   const heirs=(stage.heirs||[]).filter(h=>!h.dead);
   const doHeirLottery=()=>run(async()=>{
-    if(!window.confirm("Erben zufällig auslosen? Diese Auswahl ist danach endgültig."))return;
+    if(!await askConfirm("Erben zufällig auslosen? Diese Auswahl ist danach endgültig.",{title:"Champion-Erben auslosen",confirmLabel:"Auslosen"}))return;
     await persist(drawChampionLottery(save,players));
   });
   const resetStarterWheel=()=>run(async()=>{

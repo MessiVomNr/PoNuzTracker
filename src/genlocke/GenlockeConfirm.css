@@ -1,0 +1,98 @@
+.genlocke-confirm {
+  box-sizing: border-box;
+  width: min(460px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid #455b7b;
+  border-radius: 12px;
+  color: #edf4ff;
+  background: linear-gradient(145deg, #1b2b44, #101c30);
+  box-shadow: 0 24px 80px #000b, inset 0 1px 0 #ffffff0f;
+  font: inherit;
+  text-align: left;
+}
+.genlocke-confirm::backdrop {
+  background: rgba(3, 8, 20, .76);
+  backdrop-filter: blur(5px);
+}
+.genlocke-confirm-body { padding: 22px; }
+.genlocke-confirm-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.genlocke-confirm-heading h2 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 850;
+  line-height: 1.25;
+  color: #edf4ff;
+  text-shadow: none;
+}
+.genlocke-confirm-icon {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #987a44;
+  border-radius: 8px;
+  background: #eab85b17;
+  color: #efc980;
+}
+.genlocke-confirm-icon.danger {
+  border-color: #9a535b;
+  background: #d4777817;
+  color: #f0a2a4;
+}
+.genlocke-confirm-icon svg { width: 22px; height: 22px; }
+.genlocke-confirm-body p {
+  margin: 16px 0 23px;
+  color: #bfcee4;
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.genlocke-confirm-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.genlocke-confirm .genlocke-confirm-actions button {
+  min-height: 42px;
+  padding: 10px 16px;
+  border-radius: 7px;
+  border: 1px solid #516887;
+  background: #22334e;
+  color: #e7efff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background .16s ease, box-shadow .16s ease, border-color .16s ease;
+}
+.genlocke-confirm .genlocke-confirm-actions .genlocke-confirm-accept {
+  border-color: #648ab5;
+  background: #315d8c;
+}
+.genlocke-confirm .genlocke-confirm-actions .genlocke-confirm-accept.danger {
+  border-color: #b86f78;
+  background: #803c46;
+}
+.genlocke-confirm .genlocke-confirm-actions button:hover {
+  border-color: #a7c7ed;
+  box-shadow: 0 0 14px #83b9fc30;
+  filter: brightness(1.13);
+}
+.genlocke-confirm .genlocke-confirm-actions button:focus-visible {
+  outline: 2px solid #a8c9f0;
+  outline-offset: 3px;
+}
+@media (max-width: 420px) {
+  .genlocke-confirm-body { padding: 18px; }
+  .genlocke-confirm-actions button { flex: 1; }
+}

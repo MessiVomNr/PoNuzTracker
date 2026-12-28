@@ -7,6 +7,7 @@ import {
 import editionData from "../data/editionData";
 import { createDuoRoom } from "../duo/duoService";
 import "./GenlockeSetup.css";
+import useGenlockeConfirm from "./useGenlockeConfirm";
 import WheelGenerationSettings from "./WheelGenerationSettings";
 
 export const RULE_OPTIONS = [
@@ -89,6 +90,7 @@ const normalizeEdition = (edition) => String(edition || "").trim().toLocaleLower
 
 export default function GenlockeSetup() {
   const navigate = useNavigate();
+  const { askConfirm, confirmDialog } = useGenlockeConfirm();
   const [name, setName] = useState("");
   const [mode, setMode] = useState("solo");
   const [editions, setEditions] = useState([...CLASSIC_EDITIONS]);
@@ -134,11 +136,11 @@ export default function GenlockeSetup() {
     setError("");
   };
 
-  const saveRulePreset = () => {
+  const saveRulePreset = async () => {
     const key = presetName.trim();
     if (!key) return setError("Gib dem Regel-Preset zuerst einen Namen.");
     if (Object.prototype.hasOwnProperty.call(presets, key) &&
-      !window.confirm("Dieses Preset existiert bereits. Überschreiben?")) return;
+      !await askConfirm("Dieses Preset existiert bereits. Möchtest du es überschreiben?", {title:"Preset überschreiben",confirmLabel:"Überschreiben"})) return;
     try {
       setPresets(savePreset(key, rules));
       setPresetName("");
@@ -206,6 +208,7 @@ export default function GenlockeSetup() {
 
   return (
     <div className="genlocke-setup-shell" style={{"--genlocke-background": 'url("/backgrounds/background_1.png")'}}>
+      {confirmDialog}
       <main className="genlocke-setup-layout">
         <nav className="genlocke-setup-topbar" aria-label="Navigation">
           <button type="button" className="genlocke-setup-back"
@@ -454,8 +457,8 @@ export default function GenlockeSetup() {
                   setError("");
                 }}>Laden</button>
                 <button type="button" className="genlocke-setup-button subtle"
-                  onClick={() => {
-                    if (window.confirm('Preset "' + preset + '" löschen?')) {
+                  onClick={async () => {
+                    if (await askConfirm('Preset "' + preset + '" löschen?', {title:"Preset löschen",confirmLabel:"Löschen",danger:true})) {
                       setPresets(deletePreset(preset));
                     }
                   }}>Löschen</button>

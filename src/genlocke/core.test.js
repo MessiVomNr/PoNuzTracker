@@ -1,7 +1,7 @@
 import {
   CLASSIC_EDITIONS, createGenlocke, cleanRules, finishStage, getTeams,
   isGloballyBanned, bannedEvolutionIds, inheritBasePokemon, belongsToHeir,
-  resolveWheel, wheelCatalogOptions, availableWheelResults, killPokemonInSave, adjustHistoricalStage, archiveWipe, restartGenlocke, drawChampionLottery, drawStarterLottery, drawWheelTarget, recordArenaChoice, setWheelEffectDetail, clearCurrentList, clearAllLists
+  resolveWheel, wheelCatalogOptions, availableWheelResults, killPokemonInSave, adjustHistoricalStage, archiveWipe, restartGenlocke, drawChampionLottery, drawStarterLottery, drawWheelTarget, recordArenaChoice, setWheelEffectDetail, clearCurrentList, clearAllLists, recordEncounterDeaths
 } from "./core";
 
 const makeSave = (editions = ["Feuerrot", "Smaragd"], overrides = {}) => {
@@ -290,4 +290,48 @@ test("a missing Duo team cannot advance the edition or clear encounters", () => 
   expect(()=>finishStage(save,[],[],[],[],2)).toThrow(/beiden Spielern/);
   expect(save.genlocke.currentIndex).toBe(0);
   expect(save.encounters.Route.pokemon1).toBe("Glurak");
+});
+
+test("defeated encounters automatically ban the evolution family in following editions", () => {
+  const initial=makeSave();
+  initial.encounters["Route 2"]={pokemon1:"Taubsi",status:"Besiegt"};
+  initial.encounters["Route 3"]={pokemon1:"Rattfratz",status:"Entkommen"};
+  const defeated=recordEncounterDeaths(initial);
+  expect(defeated.genlocke.deaths).toHaveLength(1);
+  expect(defeated.genlocke.deaths[0]).toMatchObject({pokemon:"Taubsi",player:0,stageIndex:0});
+  expect(recordEncounterDeaths(defeated)).toBe(defeated);
+  const next=finishStage(defeated,[],[]);
+  expect(isGloballyBanned(next.genlocke,16)).toBe(true);
+  expect(isGloballyBanned(next.genlocke,18)).toBe(true);
+  expect(isGloballyBanned(next.genlocke,19)).toBe(false);
+});
+
+test("Duo defeated pair is recorded once per player and removed from both active teams", () => {
+  const genlocke=createGenlocke({name:"Duo",mode:"duo",editions:["Feuerrot","Smaragd"]});
+  const save={genlocke,edition:"Feuerrot",teams:{team1:["Taubsi","Glurak"],team2:["Rattfratz","Garados"]},
+    encounters:{Route:{pokemon1:"Taubsi",pokemon2:"Rattfratz",status:"Besiegt"}}};
+  const next=recordEncounterDeaths(save);
+  expect(next.genlocke.deaths.map(d=>[d.player,d.pokemon])).toEqual([[0,"Taubsi"],[1,"Rattfratz"]]);
+  expect(getTeams(next,2).map(team=>team[0])).toEqual(["",""]);
+  expect(recordEncounterDeaths(next)).toBe(next);
+  expect(isGloballyBanned(next.genlocke,20)).toBe(true);
+});
+
+test("existing completed encounters are recovered and list clearing does not erase the ban", () => {
+  const initial=makeSave();
+  const next=finishStage(initial,[],[]);
+  next.genlocke.stages[0].snapshot.encounters["Route 2"]={pokemon1:"Tauboga",status1:"Besiegt"};
+  const recovered=clearAllLists(next);
+  expect(recovered.genlocke.deaths).toHaveLength(1);
+  expect(recovered.genlocke.deaths[0].stageIndex).toBe(0);
+  expect(isGloballyBanned(recovered.genlocke,16)).toBe(true);
+  expect(recovered.genlocke.stages[0].snapshot.encounters).toEqual({});
+});
+
+test("automatic death records respect the configurable permanent-ban rule", () => {
+  const initial=makeSave(["Feuerrot","Smaragd"],{globalDeathBan:false});
+  initial.encounters.Route={pokemon1:"Taubsi",status:"Besiegt"};
+  const next=recordEncounterDeaths(initial);
+  expect(next.genlocke.deaths).toHaveLength(1);
+  expect(isGloballyBanned(next.genlocke,18)).toBe(false);
 });

@@ -415,7 +415,7 @@ export default function GlobalEscapeMenu() {
   // ✅ Global hotkeys (auch wenn Menü zu ist)
   useEffect(() => {
     function onGlobalHotkeys(e) {
-      if (e.repeat || e.defaultPrevented) return;
+      if (e.repeat || e.defaultPrevented || document.querySelector(".genlocke-confirm[open]")) return;
 
       const hk = loadHotkeys();
       const g = hk?.general || {};
@@ -609,7 +609,7 @@ export default function GlobalEscapeMenu() {
   // ESC toggles menu; wenn Dock offen -> ESC schließt Dock zuerst
   useEffect(() => {
     function onKeyDown(e) {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || document.querySelector(".genlocke-confirm[open]")) return;
       if(document.querySelector(".pnt-bot-guide[open],.pnt-guide-side")){e.preventDefault();e.stopImmediatePropagation();window.dispatchEvent(new Event("pnt-guide-close"));return;}
 
       if (isTypingTarget(document.activeElement)) return;

@@ -3,7 +3,7 @@ import { adjustHistoricalStage, copy } from "./core";
 
 const inputStyle = { background:"#192a42",color:"#e9efff",border:"1px solid #58698a",borderRadius:8,padding:8,maxWidth:"100%" };
 const buttonStyle = { ...inputStyle,background:"#29426a",cursor:"pointer" };
-export default function HistoricalEditor({ genlocke, onUpdate }) {
+export default function HistoricalEditor({ genlocke, onUpdate, askConfirm }) {
   const completed = genlocke.stages.map((stage,index)=>({...stage,index})).filter(s=>s.completedAt && s.index < genlocke.currentIndex);
   const [index,setIndex]=useState(completed[0]?.index??0);
   const [draft,setDraft]=useState({});
@@ -20,7 +20,7 @@ export default function HistoricalEditor({ genlocke, onUpdate }) {
   }));
   const save=async()=>{
     try {
-      if(!window.confirm("Änderung an abgeschlossener Generation speichern? Spätere Einträge werden als prüfbedürftig markiert. Erben bleiben unverändert."))return;
+      if(!await askConfirm("Spätere Einträge werden als prüfbedürftig markiert. Erben bleiben unverändert.",{title:"Historische Änderung speichern",confirmLabel:"Speichern"}))return;
       const updated=adjustHistoricalStage(genlocke,index,draft);
       await onUpdate(updated);
     } catch(e){setError(e.message||String(e));}
@@ -28,7 +28,7 @@ export default function HistoricalEditor({ genlocke, onUpdate }) {
   const undo=async()=>{
     const last=genlocke.backups?.[genlocke.backups.length-1];
     if(!last)return;
-    if(!window.confirm("Letzte historische Korrektur zurücknehmen?"))return;
+    if(!await askConfirm("Die letzte historische Korrektur wird rückgängig gemacht.",{title:"Korrektur zurücknehmen",confirmLabel:"Rückgängig machen"}))return;
     try {
       const next=copy(genlocke);
       next.stages[last.stageIndex].snapshot=last.snapshot;

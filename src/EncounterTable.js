@@ -1,7 +1,8 @@
 // src/EncounterTable.jsx (oder wo deine EncounterTable aktuell liegt)
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import GenlockeHub from "./genlocke/GenlockeHub";
-import {isGloballyBanned} from "./genlocke/core";
+import useGenlockeConfirm from "./genlocke/useGenlockeConfirm";
+import {isGloballyBanned, recordEncounterDeaths} from "./genlocke/core";
 import {readSinnerCounts,archiveEncounterRun} from "./utils/encounterRunStats";
 import { useNavigate } from "react-router-dom";
 import CreatableSelect from "react-select/creatable";
@@ -719,6 +720,7 @@ function EncounterSinnerSelect({ value, disabled, options, onChange }) {
 
 function EncounterTable() {
   const navigate = useNavigate();
+  const { askConfirm, confirmDialog } = useGenlockeConfirm();
 
   // ===== Duo/Online State =====
   const activeDuoRoomId = (localStorage.getItem("activeDuoRoomId") || "").trim().toUpperCase();
@@ -729,7 +731,8 @@ function EncounterTable() {
   const activeSave = localStorage.getItem("activeSave");
   const savegames = JSON.parse(localStorage.getItem("savegames") || "{}");
   const currentSave = activeSave ? savegames[activeSave] : null;
-  const genlocke = isDuo ? duoSave?.genlocke : currentSave?.genlocke;
+  const activeRunSave = isDuo ? duoSave : currentSave;
+  const genlocke = useMemo(() => recordEncounterDeaths(activeRunSave)?.genlocke, [activeRunSave]);
   const [genlockeOpen,setGenlockeOpen]=useState(false);
   const [genlockeRefresh,setGenlockeRefresh]=useState(0);
 
@@ -939,6 +942,8 @@ const saveSlotName = async () => {
 
   // ===== Encounters state =====
   const [encounters, setEncounters] = useState(() => currentSave?.encounters || {});
+  const latestEncounterState = useRef({ encounters, stageId });
+  latestEncounterState.current = { encounters, stageId };
   const [confirmModal, setConfirmModal] = useState(null);
   const [runCulprit,setRunCulprit]=useState("");
   const [confirmBusy,setConfirmBusy]=useState(false);
@@ -981,14 +986,33 @@ const saveSlotName = async () => {
   };
 
   // ===== Save helper (local or Firestore) =====
-  const persistEncounters = async (updatedEncounters) => {
+  const persistEncounters = async (updatedEncounters, location) => {
+    // Update the edited row and permanent death history together, using the
+    // latest save rather than overwriting mutations from the other Duo player.
+    const buildPatch = latest => {
+      if (!latest.genlocke) return { encounters: updatedEncounters };
+      if (latest.genlocke.stages?.[latest.genlocke.currentIndex]?.id !== stageId)
+        throw new Error("Die Genlocke-Etappe wurde inzwischen gewechselt.");
+      const base = recordEncounterDeaths(latest);
+      const next = recordEncounterDeaths({
+        ...base,
+        encounters: { ...base.encounters, [location]: updatedEncounters[location] },
+      });
+      const patch = { encounters: next.encounters, genlocke: next.genlocke };
+      if (next.teams !== latest.teams && next.teams !== undefined) patch.teams = next.teams;
+      if (next.team !== latest.team && next.team !== undefined) patch.team = next.team;
+      return patch;
+    };
     if (isDuo) {
-      await patchDuoSave({ encounters: updatedEncounters });
+      await patchDuoSave(buildPatch);
       return;
     }
-    if (activeSave && savegames[activeSave]) {
-      savegames[activeSave].encounters = updatedEncounters;
-      localStorage.setItem("savegames", JSON.stringify(savegames));
+    const latest = JSON.parse(localStorage.getItem("savegames") || "{}");
+    if (activeSave && latest[activeSave]) {
+      const patch = buildPatch(latest[activeSave]);
+      latest[activeSave] = { ...latest[activeSave], ...patch };
+      localStorage.setItem("savegames", JSON.stringify(latest));
+      if (patch.genlocke) setGenlockeRefresh(n => n + 1);
     }
   };
 
@@ -1149,10 +1173,24 @@ useEffect(() => {
 }, [encounters, sinnerOptions, globalSinnerStats]);
 
   const handleChange = async (location, field, value) => {
-    const prev = encounters[location] || {};
-    if(genlocke && field.startsWith("pokemon") && value && value!==prev[field] && isGloballyBanned(genlocke,nameToDexId.get(value)) && !window.confirm("Diese Familie ist in der Genlocke gesperrt. Manuell trotzdem auswählen?"))return;
+    let source = encounters;
+    let prev = source[location] || {};
+    if (genlocke && field.startsWith("pokemon") && value && value !== prev[field] &&
+        isGloballyBanned(genlocke, nameToDexId.get(value))) {
+      const accepted = await askConfirm(
+        value + " gehört zu einer bereits gesperrten Entwicklungsfamilie. Möchtest du es trotzdem manuell auswählen?",
+        { title: "Pokémon-Familie gesperrt", confirmLabel: "Trotzdem auswählen" }
+      );
+      if (!accepted) return;
+      // Do not apply a delayed confirmation to a different generation or changed slot.
+      const latest = latestEncounterState.current;
+      if (latest.stageId !== stageId ||
+          (latest.encounters[location]?.[field] || "") !== (prev[field] || "")) return;
+      source = latest.encounters;
+      prev = source[location] || {};
+    }
     const updated = {
-      ...encounters,
+      ...source,
       [location]: {
         ...prev,
         [field]: value,
@@ -1200,7 +1238,7 @@ useEffect(() => {
 
     setEncounters(updated);
     try {
-      await persistEncounters(updated);
+      await persistEncounters(updated, location);
     } catch (e) {
       console.error(e);
     }
@@ -1217,9 +1255,18 @@ useEffect(() => {
    if(confirmLock.current||!confirmModal)return;
    confirmLock.current=true;setConfirmBusy(true);setConfirmError("");
    try{
-     const calculate=save=>confirmModal==="reset"
-       ? {encounters:{},globalSinnerStats:{},runCounter:0}
-       : archiveEncounterRun(save,confirmRunCounter.current,runCulprit,sinnerOptions.map(opt=>opt.key));
+     const calculate=save=>{
+       const base=recordEncounterDeaths(save);
+       const patch=confirmModal==="reset"
+         ? {encounters:{},globalSinnerStats:{},runCounter:0}
+         : archiveEncounterRun(base,confirmRunCounter.current,runCulprit,sinnerOptions.map(opt=>opt.key));
+       if(base!==save){
+         patch.genlocke=base.genlocke;
+         if(base.teams!==save.teams && base.teams!==undefined)patch.teams=base.teams;
+         if(base.team!==save.team && base.team!==undefined)patch.team=base.team;
+       }
+       return patch;
+     };
      let patch;
      if(isDuo){
        await patchDuoSave(save=>{patch=calculate(save);return patch;});
@@ -1807,6 +1854,7 @@ const usedFossilsBySlot = useMemo(() => {
 
   return (
     <div className="encounter-page" style={pageWrap(dark)}>
+      {confirmDialog}
       {dark && <div style={bg} />}
       {dark && <div style={bgOverlay} />}
 

@@ -320,6 +320,51 @@ export function killPokemonInSave(save, { pokemon, player = 0, note = "" }) {
   return {save:updated, wipe, targets};
 }
 
+// Import defeated encounters into the permanent death history, including older
+// completed editions that predate automatic recording. A Soul-Pair shares its
+// encounter status, but each player receives a separate death record.
+export function recordEncounterDeaths(save) {
+  const g = save?.genlocke;
+  if (!g) return save;
+  const players = g.mode === "duo" ? 2 : 1;
+  const keyFor = (stageIndex, player, pokemon) => JSON.stringify([stageIndex, player, pokemon]);
+  const known = new Set((g.deaths || []).map(d => keyFor(d.stageIndex, d.player, d.pokemon)));
+  const additions = [];
+  function collect(encounters, stageIndex, edition) {
+    Object.values(encounters || {}).forEach(row => {
+      if (!row) return;
+      for (let player = 0; player < players; player++) {
+        const pokemon = row["pokemon" + (player + 1)];
+        if (!pokemon || (row.status !== "Besiegt" && row["status" + (player + 1)] !== "Besiegt")) continue;
+        const key = keyFor(stageIndex, player, pokemon);
+        if (known.has(key)) continue;
+        known.add(key);
+        additions.push({ pokemon, player, stageIndex, dexId: dexIdFor(pokemon, edition), note: "Encounter-Tabelle" });
+      }
+    });
+  }
+  g.stages.forEach((stage, index) => {
+    if (stage.completedAt) collect(stage.snapshot?.encounters, index, stage.edition);
+  });
+  if (!g.finishedAt) collect(save.encounters, g.currentIndex, getCurrentStage(g)?.edition || save.edition);
+  if (!additions.length) return save;
+
+  let nextG = copy(g);
+  additions.forEach(death => {
+    nextG = registerDeath(nextG, death);
+    if (death.stageIndex === nextG.currentIndex && !nextG.finishedAt) {
+      (getCurrentStage(nextG)?.heirs || []).forEach(heir => {
+        if (heir.player === death.player && belongsToHeir(heir, death.pokemon, getCurrentStage(nextG).edition))
+          heir.dead = true;
+      });
+    }
+  });
+  const next = { ...save, genlocke: nextG };
+  return !g.finishedAt && additions.some(d => d.stageIndex === g.currentIndex)
+    ? syncCurrentTeamWithDeaths(next)
+    : next;
+}
+
 export function getHeirNames(g, player = 0) {
   return (getCurrentStage(g)?.heirs || []).filter((h) => h.player === player && !h.dead).map((h) => h.pokemon);
 }
@@ -443,6 +488,7 @@ export function setWheelEffectDetail(save, recordId, effectIndex, value) {
 }
 
 export function finishStage(save, pickedSlots, lockedSlots, mvp = [], hater = [], players = 1) {
+  save = recordEncounterDeaths(save);
   const g = copy(save.genlocke);
   const stage = getCurrentStage(g);
   if (!stage || stage.completedAt) throw new Error("Diese Etappe ist bereits abgeschlossen.");
@@ -680,6 +726,7 @@ export function archiveWipe(save, reason = "FULLWIPE", feedback = {}) {
 }
 
 export function clearCurrentList(save) {
+  save = recordEncounterDeaths(save);
   // Inherited pairs are not route encounters. Preserve them to avoid silently
   // removing locked heirs from team eligibility.
   return { ...save, encounters:Object.fromEntries(
@@ -688,6 +735,7 @@ export function clearCurrentList(save) {
 }
 
 export function clearAllLists(save) {
+  save = recordEncounterDeaths(save);
   const next = copy(save);
   next.encounters = Object.fromEntries(
     Object.entries(next.encounters||{}).filter(([,row])=>row?.inherited)

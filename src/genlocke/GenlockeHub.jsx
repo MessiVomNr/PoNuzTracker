@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { WHEEL_RESULTS, getCurrentStage, stageSnapshot, adjustHistoricalStage, finishStage, drawWheelTarget, resolveWheel, archiveWipe, clearCurrentList, clearAllLists, restartGenlocke, isGloballyBanned, registerDeath, killPokemonInSave, syncCurrentTeamWithDeaths, getTeams, cleanRules, copy } from "./core";
+import { WHEEL_RESULTS, getCurrentStage, stageSnapshot, adjustHistoricalStage, finishStage, drawWheelTarget, resolveWheel, archiveWipe, clearCurrentList, clearAllLists, restartGenlocke, isGloballyBanned, registerDeath, killPokemonInSave, syncCurrentTeamWithDeaths, getTeams, cleanRules, copy, recordEncounterDeaths } from "./core";
 import { versionToPokedex } from "../data/versionToPokedex";
 import { useDuoSave } from "../duo/useDuoSave";
 import { deleteGenlockeRoom } from "../duo/duoService";
@@ -9,6 +9,7 @@ import FullWipeModal from "../components/FullWipeModal";
 import { RULE_OPTIONS, RULE_GROUPS, CATEGORY_LIMITS, CategoryLimitControl } from "./GenlockeSetup";
 import GenlockeExtras from "./GenlockeExtras";
 import GenlockeSection from "./GenlockeSection";
+import useGenlockeConfirm from "./useGenlockeConfirm";
 import WheelGenerationSettings from "./WheelGenerationSettings";
 import { validateTeamRules } from "./ruleValidation";
 import GenlockePokemonSelect from "./GenlockePokemonSelect";
@@ -28,12 +29,14 @@ function dexId(pokemon, edition) {
 const quotes=["Nicht mal Karpador hätte das so gemacht.","Ein weiterer Run für die Geschichtsbücher. Leider das Kapitel mit den Fehlern.","Der nächste Versuch wird bestimmt besser. Vielleicht.","Game Over. Deine Pokémon verlangen eine Gewerkschaft.","Der Champ wartet noch. Sehr geduldig.","Das war kein Wipe. Das war ein strategischer Rückzug zu Gen 1."];
 export default function GenlockeHub({ embedded = false, onClose, onSave }) {
   const nav=useNavigate();
+  const { askConfirm, confirmDialog }=useGenlockeConfirm();
   const roomId=localStorage.getItem("activeDuoRoomId")||"";
   const {save:remoteSave,patchSave, error:remoteError}=useDuoSave(roomId);
   const name=localStorage.getItem("activeSave");
   const read=()=>{const saves=JSON.parse(localStorage.getItem("savegames")||"{}");return saves[name]||null;};
   const [localSave,setLocalSave]=useState(read);
-  const save=roomId?remoteSave:localSave;
+  const rawSave=roomId?remoteSave:localSave;
+  const save=useMemo(()=>recordEncounterDeaths(rawSave),[rawSave]);
   const [tab,setTab]=useState("overview");
   const [stageEdit,setStageEdit]=useState(0);
   const [selected,setSelected]=useState([]);
@@ -55,9 +58,10 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
   const g=save?.genlocke, stage=getCurrentStage(g);
   useEffect(()=>{if(g?.rules)setRules(cleanRules(g.rules));},[g?.rules]);
   const persist=async(next)=>{
+    next=recordEncounterDeaths(next);
     if (roomId) {
       const patch = Object.fromEntries(Object.keys(next).filter(key =>
-        JSON.stringify(next[key]) !== JSON.stringify(save?.[key])
+        JSON.stringify(next[key]) !== JSON.stringify(rawSave?.[key])
       ).map(key => [key, next[key]]));
       if (Object.keys(patch).length) {
         await patchSave(patch);
@@ -164,6 +168,7 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
       background:"rgba(3,8,20,.87)",backdropFilter:"blur(9px)",
       color:"#edf2ff",padding:"22px 14px"
     } : {minHeight:"100vh",background:"#091225",color:"#edf2ff",padding:"24px 14px"}}>
+    {confirmDialog}
     <FullWipeModal open={wipeModal} title="Genlocke-Versuch beenden" save={save} playerCount={playerCount} onCancel={()=>setWipeModal(false)} onConfirm={finalizeWipe} />
     <div style={{
       maxWidth:1050,margin:"auto",display:"grid",gap:15,
@@ -184,7 +189,7 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
         </section>
         <GenlockeSection id="stages" title="Deine Etappen" defaultOpen style={frame}>{g.editions.map((edition,i)=><div key={i} style={{padding:"9px 0",borderBottom:"1px solid #354460",color:i===g.currentIndex?"#a8d6ff":undefined}}>{i+1}. {edition} {g.stages[i]?.completedAt?"✓ Abgeschlossen":i===g.currentIndex?"● Aktuell":"🔒"}{g.stages[i]?.issues?.length>0&&<span style={{color:"#ffab69",marginLeft:10}}>⚠ Nach Korrektur prüfen</span>}</div>)}</GenlockeSection>
         {!g.finishedAt&&<>
-          <GenlockeExtras key={stage.id} save={save} persist={persist} run={run}/>
+          <GenlockeExtras key={stage.id} save={save} persist={persist} run={run} askConfirm={askConfirm}/>
           <GenlockeSection id="finish" title="Generation abschließen" style={frame}>
             <p>Dein aktuelles Team wird beim Sieg automatisch als Ruhmeshalle-Team dieser Edition gespeichert.</p>
             <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:12}}>
@@ -229,12 +234,12 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
           </GenlockeSection>
           <GenlockeSection id="manage" title="Spielstand verwalten" style={frame}>
             <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-              <button style={btn} onClick={()=>run(async()=>{if(window.confirm("Encounter-Liste der aktuellen Etappe leeren?"))await persist(clearCurrentList(save));})}>Liste leeren</button>
-              <button style={btn} onClick={()=>run(async()=>{if(window.confirm("Alle Encounter-Listen sämtlicher Generationen leeren?"))await persist(clearAllLists(save));})}>Alle Listen leeren</button>
-              <button style={{...btn,background:"#8b3c34"}} onClick={()=>run(async()=>{if(window.confirm("RESTART: Den Versuch mit allen Todeszahlen, Erben und Sperren zurücksetzen?")){await persist(restartGenlocke(save));setSelected([]);setLocked([]);setWheelSpun(false);}})}>Restart</button>
-              {!roomId?<button style={{...btn,background:"#87262f"}} onClick={()=>run(async()=>{if(!window.confirm("Genlocke vollständig löschen?"))return;const saves=JSON.parse(localStorage.getItem("savegames")||"{}");delete saves[name];localStorage.setItem("savegames",JSON.stringify(saves));localStorage.removeItem("activeSave");nav("/solo");})}>Genlocke löschen</button>:
+              <button style={btn} onClick={()=>run(async()=>{if(await askConfirm("Encounter-Liste der aktuellen Etappe leeren?",{title:"Encounter-Liste leeren",confirmLabel:"Liste leeren",danger:true}))await persist(clearCurrentList(save));})}>Liste leeren</button>
+              <button style={btn} onClick={()=>run(async()=>{if(await askConfirm("Alle Encounter-Listen sämtlicher Generationen leeren?",{title:"Alle Listen leeren",confirmLabel:"Alle leeren",danger:true}))await persist(clearAllLists(save));})}>Alle Listen leeren</button>
+              <button style={{...btn,background:"#8b3c34"}} onClick={()=>run(async()=>{if(await askConfirm("RESTART: Den Versuch mit allen Todeszahlen, Erben und Sperren zurücksetzen?",{title:"Versuch zurücksetzen",confirmLabel:"Restart",danger:true})){await persist(restartGenlocke(save));setSelected([]);setLocked([]);setWheelSpun(false);}})}>Restart</button>
+              {!roomId?<button style={{...btn,background:"#87262f"}} onClick={()=>run(async()=>{if(!await askConfirm("Genlocke vollständig löschen?",{title:"Genlocke löschen",confirmLabel:"Löschen",danger:true}))return;const saves=JSON.parse(localStorage.getItem("savegames")||"{}");delete saves[name];localStorage.setItem("savegames",JSON.stringify(saves));localStorage.removeItem("activeSave");nav("/solo");})}>Genlocke löschen</button>:
                 <button style={{...btn,background:"#87262f"}} onClick={()=>run(async()=>{
-                  if(!window.confirm("Duo-Genlocke für ALLE Spieler vollständig löschen? Nur der Host darf dies ausführen."))return;
+                  if(!await askConfirm("Duo-Genlocke für ALLE Spieler vollständig löschen? Nur der Host darf dies ausführen.",{title:"Duo-Genlocke löschen",confirmLabel:"Für alle löschen",danger:true}))return;
                   await deleteGenlockeRoom(roomId);
                   localStorage.removeItem("activeDuoRoomId");
                   nav("/duo");
@@ -245,7 +250,7 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
         </>}
         {g.finishedAt&&<section style={frame}><h2>Genlocke abgeschlossen!</h2><button style={btn} onClick={wipe}>Neuen Versuch beginnen</button></section>}
       </>}
-      {tab==="historical"&&<section style={frame}><HistoricalEditor genlocke={g} onUpdate={async(nextG)=>{await persist({...save,genlocke:nextG});setNotice("Korrektur gespeichert. Spätere Etappen wurden farbig als prüfbedürftig markiert.");}}/></section>}
+      {tab==="historical"&&<section style={frame}><HistoricalEditor genlocke={g} askConfirm={askConfirm} onUpdate={async(nextG)=>{await persist({...save,genlocke:nextG});setNotice("Korrektur gespeichert. Spätere Etappen wurden farbig als prüfbedürftig markiert.");}}/></section>}
       {tab==="hall"&&<section style={frame}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}>
           <h2>Globale Ruhmeshalle</h2>
@@ -267,7 +272,7 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
         </GenlockeSection>)}
       </section>}
       {tab==="grave"&&<section style={frame}><h2>Friedhof</h2>{g.deaths.map((d,i)=><div key={d.id||i} style={{padding:8,borderBottom:"1px solid #34405a"}}>{d.pokemon} · {g.editions[d.stageIndex]} · {d.note||"Tot"}</div>)}<h2>Erlöste Champions (keine Tode)</h2>{g.released.map((d,i)=><div key={i} style={{padding:8}}>{d.pokemon} · {g.editions[d.stageIndex]}</div>)}</section>}
-      {tab==="history"&&<section style={frame}><h2>Chronik</h2>{g.archives.map((a,i)=><div key={i} style={{...frame,marginBottom:10}}>Versuch {a.attempt}: {a.reachedStage} Etappen · {a.deaths} Tote · {a.champions} Championsiege</div>)}<button style={btn} onClick={()=>run(async()=>{if(window.confirm("Chronik endgültig löschen?"))await persist({...save,genlocke:{...g,archives:[]}});})}>Chronik löschen</button></section>}
+      {tab==="history"&&<section style={frame}><h2>Chronik</h2>{g.archives.map((a,i)=><div key={i} style={{...frame,marginBottom:10}}>Versuch {a.attempt}: {a.reachedStage} Etappen · {a.deaths} Tote · {a.champions} Championsiege</div>)}<button style={btn} onClick={()=>run(async()=>{if(await askConfirm("Chronik endgültig löschen?",{title:"Chronik löschen",confirmLabel:"Löschen",danger:true}))await persist({...save,genlocke:{...g,archives:[]}});})}>Chronik löschen</button></section>}
       {tab==="rules"&&<section style={frame}>
         <h2>Aktuelle Regeln</h2>
         <p style={{color:"rgba(225,235,255,.72)"}}>Regeln können nach einer Warnung geändert werden. Bereits bestätigte Erben bleiben unverändert.</p>
@@ -347,7 +352,7 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
           </details>
           <button style={{...btn,background:"#2a7956",marginTop:14}}
             onClick={()=>run(async()=>{
-              if(window.confirm("Regeln während des Runs ändern? Bisherige Erben und Ergebnisse bleiben erhalten."))
+              if(await askConfirm("Regeln während des Runs ändern? Bisherige Erben und Ergebnisse bleiben erhalten.",{title:"Regeln ändern",confirmLabel:"Speichern",danger:false}))
                 await persist({...save,genlocke:{...g,rules:cleanRules(rules)}});
             })}>Änderungen speichern</button>
         </div>}
