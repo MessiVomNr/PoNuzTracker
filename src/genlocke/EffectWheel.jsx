@@ -2,6 +2,7 @@ import React,{useState,useRef} from "react";
 import {dexIdFor,availableWheelResults,resolveWheel,killPokemonInSave,wheelCatalogOptions,setWheelEffectDetail,WHEEL_RESULTS} from "./core";
 import WheelRewardChoice from "./WheelRewardChoice";
 import GenlockePokemonSelect from "./GenlockePokemonSelect";
+import GenlockeSection from "./GenlockeSection";
 const btn={padding:"12px 20px",borderRadius:9,background:"#294c76",color:"#fff",border:"1px solid #587da8",cursor:"pointer"};
 const palette=["#386c9e","#356d66","#77508d","#a16e42","#52699e","#8a5365"];
 function Wheel({entries,onWin,disabled=false,sprites=false,edition}){
@@ -36,10 +37,10 @@ export default function EffectWheel({save,persist,run}){
  const current=history.find(r=>r.pokemon===target);
  const entries=availableWheelResults(g);
  const rollEffect=entry=>run(async()=>{setBusy(true);try{const available=entries.filter(e=>e.weight>0);const total=available.reduce((s,e)=>s+e.weight,0);let before=0;for(const e of available){if(e.id===entry.id)break;before+=e.weight;}let first=true;const result=resolveWheel(g,target,player,()=>{if(first){first=false;return (before+entry.weight/2)/total;}return Math.random();},true);let next={...save,genlocke:result.genlocke};if(result.record.effects.includes("death"))next=killPokemonInSave(next,{pokemon:target,player,note:"Belohnungsrad"}).save;await persist(next);}finally{setBusy(false);}});
- return <section style={{border:"1px solid #455a7d",padding:16,borderRadius:14,background:"#14223b"}}><h2>Belohnungsrad</h2>{players>1&&<select disabled={busy} value={player} onChange={e=>{setPlayer(Number(e.target.value));setManual("");}}><option value={0}>Spieler 1</option><option value={1}>Spieler 2</option></select>}
+ return <GenlockeSection id="reward-wheel" title="Belohnungsrad" style={{border:"1px solid #455a7d",borderRadius:14,background:"#14223b"}}>{players>1&&<select disabled={busy} value={player} onChange={e=>{setPlayer(Number(e.target.value));setManual("");}}><option value={0}>Spieler 1</option><option value={1}>Spieler 2</option></select>}
  {!namedStarter&&!current&&<div style={{maxWidth:420,margin:"12px auto"}}><GenlockePokemonSelect edition={stage.edition} value={manual} onChange={setManual} placeholder="Starter auswählen …"/></div>}
  {target&&<p style={{textAlign:"center",fontWeight:850}}>Belohnung für {target}</p>}
  <Wheel key={player+":"+target} entries={entries} disabled={!target||!!current||busy} onWin={rollEffect}/>
  {current&&<div style={{textAlign:"center"}}><h3>Ergebnis: {WHEEL_RESULTS.find(e=>e.id===current.result)?.label||current.result}</h3>{current.effects.map((id,i)=><div key={current.id+":"+i} style={{margin:"12px 0"}}><p>{WHEEL_RESULTS.find(e=>e.id===id)?.label||id}</p><RewardDetail save={save} record={current} index={i} persist={persist} run={run}/></div>)}</div>}
- </section>;
+ </GenlockeSection>;
 }

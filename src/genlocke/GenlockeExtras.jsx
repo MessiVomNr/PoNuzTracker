@@ -3,6 +3,7 @@ import {versionToPokedex} from "../data/versionToPokedex";
 import {championRoster, drawChampionLottery, drawStarterLottery, recordArenaChoice,
   } from "./core";
 import EffectWheel from "./EffectWheel";
+import GenlockeSection from "./GenlockeSection";
 import GenlockePokemonSelect from "./GenlockePokemonSelect";
 
 const POSITIONS=["Links","Mitte","Rechts"];
@@ -71,15 +72,13 @@ export default function GenlockeExtras({save,persist,run}){
   });
   return <div style={{display:"grid",gap:12}}>
     {rules.heirLottery&&g.currentIndex<g.editions.length-1&&
-      <section style={panel}>
-        <h3>Champion-Erben-Lotterie</h3>
+      <GenlockeSection id="heir-lottery" title="Champion-Erben-Lotterie" style={panel}>
         <p>Aus {roster.length} verfügbaren Champion-Slots werden {Math.min(roster.length,rules.heirs)} ohne Zurücklegen gezogen. Die Ziehung lässt sich nicht wiederholen.</p>
         {stage.lotterySlots
           ?<p style={{color:"#ffdc8c"}}>Fest ausgelost: Champion-Slot {stage.lotterySlots.map(s=>s+1).join(", ")||"keiner"}. Wähle jetzt gegebenenfalls die Teamlocks.</p>
           :<button style={action} onClick={doHeirLottery}>Erben jetzt auslosen</button>}
-      </section>}
-    <section style={panel}>
-        <h3>Starter-Glücksrad</h3>
+      </GenlockeSection>}
+    <GenlockeSection id="starter-wheel" title="Starter-Glücksrad" style={panel}>
         <p>Trage optional die drei Starter ein oder lose direkt Links, Mitte und Rechts aus. Jede Position hat dieselbe Chance. Das Ergebnis kann über Rad resetten erneut ausgelost werden.</p>
         {players>1&&<label>Spieler <select style={field} disabled={spinning} value={lotteryPlayer} onChange={e=>{setLotteryPlayer(Number(e.target.value));setStarters(["","",""]);setSpin(null);}}><option value={0}>Spieler 1</option><option value={1}>Spieler 2</option></select></label>}
         <StarterWheel options={wheelOptions} edition={stage.edition} rotation={wheelRotation} animate={!!visibleSpin&&visibleSpin.rotation>0}/>
@@ -92,10 +91,9 @@ export default function GenlockeExtras({save,persist,run}){
         </div>
         {players>1&&<p style={{textAlign:"center",fontSize:13,color:"#b4c6e5"}}>{Array.from({length:players},(_,i)=>"Spieler "+(i+1)+": "+(stage.starterDraws?.[i]?.chosen||"noch offen")).join(" · ")}</p>}
         {spinning?<p role="status" style={{textAlign:"center"}}>Das Rad dreht sich …</p>:savedDraw&&<p role="status" style={{textAlign:"center",fontSize:24,color:"#ffdc8c"}}>Ausgelost: <strong>{savedDraw.chosen}</strong></p>}
-      </section>
+      </GenlockeSection>
     {rules.wheel&&<EffectWheel key={stage.id} save={save} persist={persist} run={run}/>}
-    {(rules.heirGym||rules.sameAce)&&<section style={panel}>
-      <h3>Arena-Protokoll {rules.sameAce&&"(Same Ace)"}</h3>
+    {(rules.heirGym||rules.sameAce)&&<GenlockeSection id="arena" title={rules.sameAce?"Arena-Protokoll (Same Ace)":"Arena-Protokoll"} style={panel}>
       <p>Für jede Arena darfst du ein neues Ace-Paar auswählen. Die Teilnahme der Erben wird pro Arena festgehalten.</p>
       {(stage.arenas||[]).map((a,i)=><p key={i} style={{borderBottom:"1px solid #394b65",paddingBottom:8}}>{a.name} {a.aceSlot!==null&&a.aceSlot!==undefined?"· Ace-Paar "+(a.aceSlot+1):""}</p>)}
       <div style={{display:"flex",gap:9,flexWrap:"wrap",alignItems:"center"}}>
@@ -110,6 +108,6 @@ export default function GenlockeExtras({save,persist,run}){
         </label>)}
       </div>}
       <button style={action} onClick={doArena}>Arena dokumentieren</button>
-    </section>}
+    </GenlockeSection>}
   </div>;
 }

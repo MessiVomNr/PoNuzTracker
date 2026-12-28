@@ -8,6 +8,7 @@ import HistoricalEditor from "./HistoricalEditor";
 import FullWipeModal from "../components/FullWipeModal";
 import { RULE_OPTIONS, RULE_GROUPS, CATEGORY_LIMITS, CategoryLimitControl } from "./GenlockeSetup";
 import GenlockeExtras from "./GenlockeExtras";
+import GenlockeSection from "./GenlockeSection";
 import WheelGenerationSettings from "./WheelGenerationSettings";
 import { validateTeamRules } from "./ruleValidation";
 import GenlockePokemonSelect from "./GenlockePokemonSelect";
@@ -181,11 +182,10 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
           <div>Championsiege<h2>{completed}</h2></div><div>Tote<h2>{g.deaths.length}</h2></div><div>Erlöst<h2>{g.released.length}</h2></div>
           <div>Aktive Erben<div style={{display:"flex",gap:8,marginTop:8}}>{activeHeirs.length?activeHeirs.map((h,i)=><div key={i} title={h.pokemon}>{sprite(h.pokemon,stage.edition)?<img alt={h.pokemon} src={sprite(h.pokemon,stage.edition)} width="64" style={{filter:"drop-shadow(0 0 9px #ffd76c)"}}/>:h.pokemon}{h.locked?"🔒":""}</div>):"—"}</div></div>
         </section>
-        <section style={frame}><h2>Deine Etappen</h2>{g.editions.map((edition,i)=><div key={i} style={{padding:"9px 0",borderBottom:"1px solid #354460",color:i===g.currentIndex?"#a8d6ff":undefined}}>{i+1}. {edition} {g.stages[i]?.completedAt?"✓ Abgeschlossen":i===g.currentIndex?"● Aktuell":"🔒"}{g.stages[i]?.issues?.length>0&&<span style={{color:"#ffab69",marginLeft:10}}>⚠ Nach Korrektur prüfen</span>}</div>)}</section>
+        <GenlockeSection id="stages" title="Deine Etappen" defaultOpen style={frame}>{g.editions.map((edition,i)=><div key={i} style={{padding:"9px 0",borderBottom:"1px solid #354460",color:i===g.currentIndex?"#a8d6ff":undefined}}>{i+1}. {edition} {g.stages[i]?.completedAt?"✓ Abgeschlossen":i===g.currentIndex?"● Aktuell":"🔒"}{g.stages[i]?.issues?.length>0&&<span style={{color:"#ffab69",marginLeft:10}}>⚠ Nach Korrektur prüfen</span>}</div>)}</GenlockeSection>
         {!g.finishedAt&&<>
           <GenlockeExtras key={stage.id} save={save} persist={persist} run={run}/>
-          <section style={frame}>
-            <h2>Generation abschließen</h2>
+          <GenlockeSection id="finish" title="Generation abschließen" style={frame}>
             <p>Dein aktuelles Team wird beim Sieg automatisch als Ruhmeshalle-Team dieser Edition gespeichert.</p>
             <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:12}}>
               <strong>Ruhmeshalle-Team · {stage.edition}</strong>
@@ -221,14 +221,13 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
               </div>)}
             </div>
             <button type="button" style={{...btn,background:"#267855",opacity:missingTeam||finishing ? .6 : 1}} disabled={missingTeam||finishing} onClick={finish}>{finishing?"Wird gespeichert …":g.currentIndex===g.editions.length-1?"Run gewonnen – Genlocke abschließen":"Run gewonnen – nächste Edition"}</button>
-          </section>
-          <section style={frame}><h2>Tod eintragen</h2>
+          </GenlockeSection>
+          <GenlockeSection id="death" title="Tod eintragen" style={frame}>
             {playerCount>1&&<label>Spieler <select style={btn} value={deathPlayer} onChange={e=>setDeathPlayer(Number(e.target.value))}><option value={0}>Spieler 1</option><option value={1}>Spieler 2</option></select></label>}
             <input style={btn} placeholder="Pokémon" value={deathName} onChange={e=>setDeathName(e.target.value)}/>
             <button style={btn} onClick={recordDeath}>Als tot markieren (Soullink inklusive)</button>
-          </section>
-          <section style={frame}>
-            <h2>Spielstand verwalten</h2>
+          </GenlockeSection>
+          <GenlockeSection id="manage" title="Spielstand verwalten" style={frame}>
             <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
               <button style={btn} onClick={()=>run(async()=>{if(window.confirm("Encounter-Liste der aktuellen Etappe leeren?"))await persist(clearCurrentList(save));})}>Liste leeren</button>
               <button style={btn} onClick={()=>run(async()=>{if(window.confirm("Alle Encounter-Listen sämtlicher Generationen leeren?"))await persist(clearAllLists(save));})}>Alle Listen leeren</button>
@@ -241,7 +240,7 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
                   nav("/duo");
                 })}>Duo-Genlocke löschen (Host)</button>}
             </div>
-          </section>
+          </GenlockeSection>
           <button style={{...btn,background:"#a82c34",padding:18,fontSize:22,fontWeight:900}} onClick={wipe}>FULLWIPE</button>
         </>}
         {g.finishedAt&&<section style={frame}><h2>Genlocke abgeschlossen!</h2><button style={btn} onClick={wipe}>Neuen Versuch beginnen</button></section>}
@@ -253,8 +252,7 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
           <button type="button" style={btn} onClick={()=>setTab("overview")}>{g.finishedAt?"Zur Übersicht":"Weiter: "+stage.edition}</button>
         </div>
         {!completed&&<p>Noch keine Edition abgeschlossen.</p>}
-        {g.stages.filter(s=>s.completedAt).map((s,i)=><div key={s.id} style={{...frame,marginBottom:12}}>
-          <h3>{s.edition} · Etappe {i+1} · Ruhmeshalle-Team</h3>
+        {g.stages.filter(s=>s.completedAt).map((s,i)=><GenlockeSection key={s.id} id={"hall-"+s.edition} title={s.edition+" · Etappe "+(i+1)+" · Ruhmeshalle-Team"} defaultOpen={i===completed-1} style={{...frame,marginBottom:12}}>
           <div style={{display:"flex",gap:14,flexWrap:"wrap"}}>
             {(s.hall||[]).map(h=><div key={h.slot} style={{textAlign:"center",border:"1px solid #ad9569",padding:10,borderRadius:12}}>
               {h.pokemon.map((p,k)=>p&&<div key={k}>
@@ -266,7 +264,7 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
           </div>
           {!(s.hall||[]).length&&<p>Für diese ältere Etappe wurde kein Team gespeichert.</p>}
           <p>MVP: {(s.mvp||[]).filter(Boolean).join(", ")||"—"} · Hater: {(s.hater||[]).filter(Boolean).join(", ")||"—"}</p>
-        </div>)}
+        </GenlockeSection>)}
       </section>}
       {tab==="grave"&&<section style={frame}><h2>Friedhof</h2>{g.deaths.map((d,i)=><div key={d.id||i} style={{padding:8,borderBottom:"1px solid #34405a"}}>{d.pokemon} · {g.editions[d.stageIndex]} · {d.note||"Tot"}</div>)}<h2>Erlöste Champions (keine Tode)</h2>{g.released.map((d,i)=><div key={i} style={{padding:8}}>{d.pokemon} · {g.editions[d.stageIndex]}</div>)}</section>}
       {tab==="history"&&<section style={frame}><h2>Chronik</h2>{g.archives.map((a,i)=><div key={i} style={{...frame,marginBottom:10}}>Versuch {a.attempt}: {a.reachedStage} Etappen · {a.deaths} Tote · {a.champions} Championsiege</div>)}<button style={btn} onClick={()=>run(async()=>{if(window.confirm("Chronik endgültig löschen?"))await persist({...save,genlocke:{...g,archives:[]}});})}>Chronik löschen</button></section>}
