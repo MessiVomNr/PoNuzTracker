@@ -46,6 +46,7 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
   const [deathName,setDeathName]=useState("");
   const [deathPlayer,setDeathPlayer]=useState(0);
   const [notice,setNotice]=useState("");
+  const [finishing,setFinishing]=useState(false);
   const [quote,setQuote]=useState(quotes[0]);
   const [wipeModal,setWipeModal]=useState(false);
   const [rulesOpen,setRulesOpen]=useState(false);
@@ -73,15 +74,25 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
   const playerCount=g.mode==="duo"?2:1;
   const teams=getTeams(save,playerCount);
   const activeHeirs=(stage?.heirs||[]).filter(h=>!h.dead);
+  const missingTeam=teams.some(team=>!team.some(Boolean));
   const finish=()=>run(async()=>{
-    if(!window.confirm("Generation abschließen? Die Erbenauswahl kann danach nicht mehr geändert werden."))return;
-    const picks=g.rules.heirLottery ? (stage.lotterySlots||[]) : selected;
-    const next=finishStage(save,picks,locked,mvp.slice(0,playerCount),hater.slice(0,playerCount),playerCount);
-    if (!next.genlocke.finishedAt) {
-      const errors=await validateTeamRules(getTeams(next,playerCount),next.edition,g.rules);
-      if(errors.length) throw new Error("Übernommene Erben verletzen Teamregeln: "+errors.join(" | "));
-    }
-    await persist(next);setSelected([]);setLocked([]);setWheelResult(null);setWheelSpun(false);setTab("overview");
+    if(finishing)return;
+    setFinishing(true);
+    try {
+      // Read the latest local team, rather than an older snapshot from when the hub opened.
+      const currentSave=roomId?save:read();
+      if(!currentSave?.genlocke||getCurrentStage(currentSave.genlocke)?.id!==stage.id)
+        throw new Error("Die aktuelle Etappe hat sich geändert. Bitte öffne die Übersicht erneut.");
+      const picks=g.rules.heirLottery ? (stage.lotterySlots||[]) : selected;
+      const next=finishStage(currentSave,picks,locked,mvp.slice(0,playerCount),hater.slice(0,playerCount),playerCount);
+      if (!next.genlocke.finishedAt) {
+        const errors=await validateTeamRules(getTeams(next,playerCount),next.edition,g.rules);
+        if(errors.length) throw new Error("Übernommene Erben verletzen Teamregeln: "+errors.join(" | "));
+      }
+      await persist(next);
+      setSelected([]);setLocked([]);setMvp(["",""]);setHater(["",""]);
+      setWheelResult(null);setWheelSpun(false);setTab("hall");
+    } finally {setFinishing(false);}
   });
   const wipe=()=>setWipeModal(true);
   const finalizeWipe=async(summary)=>{
@@ -170,18 +181,23 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
           <div>Championsiege<h2>{completed}</h2></div><div>Tote<h2>{g.deaths.length}</h2></div><div>Erlöst<h2>{g.released.length}</h2></div>
           <div>Aktive Erben<div style={{display:"flex",gap:8,marginTop:8}}>{activeHeirs.length?activeHeirs.map((h,i)=><div key={i} title={h.pokemon}>{sprite(h.pokemon,stage.edition)?<img alt={h.pokemon} src={sprite(h.pokemon,stage.edition)} width="64" style={{filter:"drop-shadow(0 0 9px #ffd76c)"}}/>:h.pokemon}{h.locked?"🔒":""}</div>):"—"}</div></div>
         </section>
-        <section style={frame}><h2>Deine Etappen</h2>{g.editions.map((edition,i)=><div key={i} style={{padding:"9px 0",borderBottom:"1px solid #354460",color:i===g.currentIndex?"#a8d6ff":undefined}}>{i+1}. {edition} {i<g.currentIndex?"✓ Abgeschlossen":i===g.currentIndex?"● Aktuell":"🔒"}{g.stages[i]?.issues?.length>0&&<span style={{color:"#ffab69",marginLeft:10}}>⚠ Nach Korrektur prüfen</span>}</div>)}</section>
+        <section style={frame}><h2>Deine Etappen</h2>{g.editions.map((edition,i)=><div key={i} style={{padding:"9px 0",borderBottom:"1px solid #354460",color:i===g.currentIndex?"#a8d6ff":undefined}}>{i+1}. {edition} {g.stages[i]?.completedAt?"✓ Abgeschlossen":i===g.currentIndex?"● Aktuell":"🔒"}{g.stages[i]?.issues?.length>0&&<span style={{color:"#ffab69",marginLeft:10}}>⚠ Nach Korrektur prüfen</span>}</div>)}</section>
         {!g.finishedAt&&<>
-          <GenlockeExtras save={save} persist={persist} run={run}/>
+          <GenlockeExtras key={stage.id} save={save} persist={persist} run={run}/>
           <section style={frame}>
             <h2>Generation abschließen</h2>
-            <p>Die Ruhmeshalle wird aus dem aktuellen Team übernommen. Falls Erben aktiviert sind, wähle sie vor dem Abschluss.</p>
+            <p>Dein aktuelles Team wird beim Sieg automatisch als Ruhmeshalle-Team dieser Edition gespeichert.</p>
+            <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:12}}>
+              <strong>Ruhmeshalle-Team · {stage.edition}</strong>
+              <button type="button" style={btn} onClick={()=>window.location.assign("/team")}>Team bearbeiten</button>
+            </div>
+            {missingTeam&&<p role="status" style={{color:"#ffdc8c"}}>{playerCount>1?"Beide Spieler benötigen mindestens ein Pokémon im aktiven Team.":"Dein aktives Team ist noch leer. Füge Pokémon auf der Teamseite hinzu."}</p>}
             <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
               {Array.from({length:6},(_,slot)=>({slot,pokemon:teams.map(t=>t[slot]||"")})).map(({slot,pokemon})=>pokemon.some(Boolean)&&<div key={slot} style={{...frame,minWidth:145,textAlign:"center"}}>
                 {pokemon.map((name,i)=>name&&<div key={i}>{sprite(name,stage.edition)&&<img src={sprite(name,stage.edition)} alt={name} width="60"/>}<div>{playerCount>1?"P"+(i+1)+": ":""}{name}</div></div>)}
-                <label><input type="checkbox" checked={(g.rules.heirLottery?stage.lotterySlots||[]:selected).includes(slot)}
+                {g.rules.heirs>0&&<label><input type="checkbox" checked={(g.rules.heirLottery?stage.lotterySlots||[]:selected).includes(slot)}
                   disabled={g.rules.heirLottery||(!selected.includes(slot)&&selected.length>=g.rules.heirs)}
-                  onChange={e=>{setSelected(p=>e.target.checked?[...p,slot]:p.filter(x=>x!==slot));setLocked(p=>p.filter(x=>x!==slot));}}/> Erbe</label>
+                  onChange={e=>{setSelected(p=>e.target.checked?[...p,slot]:p.filter(x=>x!==slot));setLocked(p=>p.filter(x=>x!==slot));}}/> Erbe</label>}
                 {(g.rules.heirLottery?stage.lotterySlots||[]:selected).includes(slot)&&<label style={{display:"block"}}><input type="checkbox" checked={locked.includes(slot)} disabled={!locked.includes(slot)&&locked.length>=g.rules.lockedHeirs} onChange={e=>setLocked(p=>e.target.checked?[...p,slot]:p.filter(x=>x!==slot))}/> Teamlock</label>}
               </div>)}
             </div>
@@ -204,7 +220,7 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
                 </label>
               </div>)}
             </div>
-            <button style={{...btn,background:"#267855"}} onClick={finish}>Run gewonnen – nächste Edition</button>
+            <button type="button" style={{...btn,background:"#267855",opacity:missingTeam||finishing ? .6 : 1}} disabled={missingTeam||finishing} onClick={finish}>{finishing?"Wird gespeichert …":g.currentIndex===g.editions.length-1?"Run gewonnen – Genlocke abschließen":"Run gewonnen – nächste Edition"}</button>
           </section>
           <section style={frame}><h2>Tod eintragen</h2>
             {playerCount>1&&<label>Spieler <select style={btn} value={deathPlayer} onChange={e=>setDeathPlayer(Number(e.target.value))}><option value={0}>Spieler 1</option><option value={1}>Spieler 2</option></select></label>}
@@ -231,7 +247,27 @@ export default function GenlockeHub({ embedded = false, onClose, onSave }) {
         {g.finishedAt&&<section style={frame}><h2>Genlocke abgeschlossen!</h2><button style={btn} onClick={wipe}>Neuen Versuch beginnen</button></section>}
       </>}
       {tab==="historical"&&<section style={frame}><HistoricalEditor genlocke={g} onUpdate={async(nextG)=>{await persist({...save,genlocke:nextG});setNotice("Korrektur gespeichert. Spätere Etappen wurden farbig als prüfbedürftig markiert.");}}/></section>}
-      {tab==="hall"&&<section style={frame}><h2>Globale Ruhmeshalle</h2>{g.stages.filter(s=>s.completedAt).map((s,i)=><div key={s.id} style={{...frame,marginBottom:12}}><h3>{s.edition} · Etappe {i+1}</h3><div style={{display:"flex",gap:14,flexWrap:"wrap"}}>{s.hall.map((h,j)=><div key={j} style={{textAlign:"center",border:"1px solid #ad9569",padding:10,borderRadius:12}}>{h.pokemon.map((p,k)=><div key={k}>{sprite(p,s.edition)&&<img src={sprite(p,s.edition)} alt={p} width="70"/>}<div>{p}</div></div>)}{s.selectedSlots?.includes(h.slot)?"★ Erbe":""}</div>)}</div><p>MVP: {s.mvp.join(", ")||"—"} · Hater: {s.hater.join(", ")||"—"}</p></div>)}</section>}
+      {tab==="hall"&&<section style={frame}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+          <h2>Globale Ruhmeshalle</h2>
+          <button type="button" style={btn} onClick={()=>setTab("overview")}>{g.finishedAt?"Zur Übersicht":"Weiter: "+stage.edition}</button>
+        </div>
+        {!completed&&<p>Noch keine Edition abgeschlossen.</p>}
+        {g.stages.filter(s=>s.completedAt).map((s,i)=><div key={s.id} style={{...frame,marginBottom:12}}>
+          <h3>{s.edition} · Etappe {i+1} · Ruhmeshalle-Team</h3>
+          <div style={{display:"flex",gap:14,flexWrap:"wrap"}}>
+            {(s.hall||[]).map(h=><div key={h.slot} style={{textAlign:"center",border:"1px solid #ad9569",padding:10,borderRadius:12}}>
+              {h.pokemon.map((p,k)=>p&&<div key={k}>
+                {sprite(p,s.edition)&&<img src={sprite(p,s.edition)} alt={p} width="70"/>}
+                <div>{playerCount>1?"P"+(k+1)+": ":""}{p}</div>
+              </div>)}
+              {s.selectedSlots?.includes(h.slot)?"★ Erbe":""}
+            </div>)}
+          </div>
+          {!(s.hall||[]).length&&<p>Für diese ältere Etappe wurde kein Team gespeichert.</p>}
+          <p>MVP: {(s.mvp||[]).filter(Boolean).join(", ")||"—"} · Hater: {(s.hater||[]).filter(Boolean).join(", ")||"—"}</p>
+        </div>)}
+      </section>}
       {tab==="grave"&&<section style={frame}><h2>Friedhof</h2>{g.deaths.map((d,i)=><div key={d.id||i} style={{padding:8,borderBottom:"1px solid #34405a"}}>{d.pokemon} · {g.editions[d.stageIndex]} · {d.note||"Tot"}</div>)}<h2>Erlöste Champions (keine Tode)</h2>{g.released.map((d,i)=><div key={i} style={{padding:8}}>{d.pokemon} · {g.editions[d.stageIndex]}</div>)}</section>}
       {tab==="history"&&<section style={frame}><h2>Chronik</h2>{g.archives.map((a,i)=><div key={i} style={{...frame,marginBottom:10}}>Versuch {a.attempt}: {a.reachedStage} Etappen · {a.deaths} Tote · {a.champions} Championsiege</div>)}<button style={btn} onClick={()=>run(async()=>{if(window.confirm("Chronik endgültig löschen?"))await persist({...save,genlocke:{...g,archives:[]}});})}>Chronik löschen</button></section>}
       {tab==="rules"&&<section style={frame}>

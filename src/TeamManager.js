@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { versionToPokedex } from "./data/versionToPokedex";
 import { useDuoSave } from "./duo/useDuoSave";
+import { getTeams } from "./genlocke/core";
 
 function getDexIdFromName(name, fullDex) {
   const entry = Object.entries(fullDex).find(([, n]) => n === name);
@@ -923,11 +924,11 @@ function TeamManager() {
   }, [isDuo, duoSave, activeSave]);
 
   const teamsSource = useMemo(() => {
-    if (isDuo) return duoSave?.teams || {}; // in Firestore als Objekt gespeichert
+    if (isDuo) return duoSave?.genlocke ? getTeams(duoSave, teamCount) : (duoSave?.teams || {}); // in Firestore als Objekt gespeichert
     const saves = JSON.parse(localStorage.getItem("savegames") || "{}");
     const current = saves[activeSave] || {};
-    return current.teams || (Array.isArray(current.team)?[current.team]:[]);
-  }, [isDuo, duoSave, activeSave]);
+    return current.genlocke ? getTeams(current, teamCount) : (current.teams || (Array.isArray(current.team)?[current.team]:[]));
+  }, [isDuo, duoSave, activeSave, teamCount]);
 
   // ===== Form-Lookup: Name -> formKey (mega/mega-x/mega-y/"") =====
   const formByName = useMemo(() => {

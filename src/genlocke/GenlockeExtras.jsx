@@ -48,7 +48,10 @@ export default function GenlockeExtras({save,persist,run}){
   const doStarter=()=>run(async()=>{
     if(spinning||savedDraw)return;
     const options=starters.map((name,i)=>name.trim()||POSITIONS[i]);
-    const next=drawStarterLottery(save,lotteryPlayer,options);
+    // The wheel is available as an optional tool even in existing runs.
+    // Using it explicitly activates the starter-lottery rule for this run.
+    const enabledSave=rules.starterLottery?save:{...save,genlocke:{...g,rules:{...rules,starterLottery:true}}};
+    const next=drawStarterLottery(enabledSave,lotteryPlayer,options);
     const winner=options.indexOf(next.chosen);
     setSpinning(true);
     try{
@@ -75,8 +78,7 @@ export default function GenlockeExtras({save,persist,run}){
           ?<p style={{color:"#ffdc8c"}}>Fest ausgelost: Champion-Slot {stage.lotterySlots.map(s=>s+1).join(", ")||"keiner"}. Wähle jetzt gegebenenfalls die Teamlocks.</p>
           :<button style={action} onClick={doHeirLottery}>Erben jetzt auslosen</button>}
       </section>}
-    {rules.starterLottery&&
-      <section style={panel}>
+    <section style={panel}>
         <h3>Starter-Glücksrad</h3>
         <p>Trage optional die drei Starter ein oder lose direkt Links, Mitte und Rechts aus. Jede Position hat dieselbe Chance. Das Ergebnis kann über Rad resetten erneut ausgelost werden.</p>
         {players>1&&<label>Spieler <select style={field} disabled={spinning} value={lotteryPlayer} onChange={e=>{setLotteryPlayer(Number(e.target.value));setStarters(["","",""]);setSpin(null);}}><option value={0}>Spieler 1</option><option value={1}>Spieler 2</option></select></label>}
@@ -90,7 +92,7 @@ export default function GenlockeExtras({save,persist,run}){
         </div>
         {players>1&&<p style={{textAlign:"center",fontSize:13,color:"#b4c6e5"}}>{Array.from({length:players},(_,i)=>"Spieler "+(i+1)+": "+(stage.starterDraws?.[i]?.chosen||"noch offen")).join(" · ")}</p>}
         {spinning?<p role="status" style={{textAlign:"center"}}>Das Rad dreht sich …</p>:savedDraw&&<p role="status" style={{textAlign:"center",fontSize:24,color:"#ffdc8c"}}>Ausgelost: <strong>{savedDraw.chosen}</strong></p>}
-      </section>}
+      </section>
     {rules.wheel&&<EffectWheel key={stage.id} save={save} persist={persist} run={run}/>}
     {(rules.heirGym||rules.sameAce)&&<section style={panel}>
       <h3>Arena-Protokoll {rules.sameAce&&"(Same Ace)"}</h3>

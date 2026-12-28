@@ -170,7 +170,8 @@ export function belongsToHeir(heir, pokemon, edition) {
 }
 
 export function getTeams(save, players = 1) {
-  const src = save?.teams;
+  // Older saves used a single flat team; an explicitly saved empty team stays empty.
+  const src = save?.teams ?? save?.team;
   const initial = Array.from({ length: players }, () => Array(6).fill(""));
   if (!src) return initial;
   if (Array.isArray(src)) {
@@ -446,6 +447,12 @@ export function finishStage(save, pickedSlots, lockedSlots, mvp = [], hater = []
   const stage = getCurrentStage(g);
   if (!stage || stage.completedAt) throw new Error("Diese Etappe ist bereits abgeschlossen.");
   const hall = championRoster(save, players);
+  if (Array.from({ length: players }, (_, player) => player)
+    .some(player => !hall.some(row => row.pokemon[player]))) {
+    throw new Error(players > 1
+      ? "Bitte bei beiden Spielern mindestens ein Pokémon ins aktive Team aufnehmen."
+      : "Bitte mindestens ein Pokémon ins aktive Team aufnehmen.");
+  }
   const usable=hall.filter(r=>r.pokemon.length===players && r.pokemon.every(Boolean));
   const limit = Math.min(g.rules.heirs, usable.length);
   const picks = g.rules.heirLottery

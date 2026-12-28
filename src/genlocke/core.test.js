@@ -258,3 +258,36 @@ test("chosen bonuses are restricted to the listed generation catalog",()=>{
   expect(()=>setWheelEffectDetail(save,record.id,0,"NICHT EXISTENT")).toThrow(/gültiges Ergebnis/);
   expect(setWheelEffectDetail(save,record.id,0,"Bedroher").genlocke.wheelHistory[0].details[0]).toBe("Bedroher");
 });
+
+test("Hall of Fame saves the active solo team even without heirs and resets the next edition", () => {
+  const save = makeSave();
+  const next = finishStage(save, [], []);
+  expect(next.genlocke.stages[0].hall).toEqual([
+    {slot:0,pokemon:["Glurak"]}, {slot:1,pokemon:["Garados"]}
+  ]);
+  expect(getTeams(next,1)[0].every(name=>name==="")).toBe(true);
+  expect(save.genlocke.stages[0].completedAt).toBe(null);
+});
+
+test("Hall of Fame reads both current Duo teams, not the legacy single-team field", () => {
+  const genlocke=createGenlocke({name:"Duo",editions:["Feuerrot","Smaragd"],mode:"duo"});
+  const save={genlocke,edition:"Feuerrot",teams:{team1:["Glurak"],team2:["Garados"]},team:["Bisasam"]};
+  const next=finishStage(save,[],[],[],[],2);
+  expect(next.genlocke.stages[0].hall).toEqual([{slot:0,pokemon:["Glurak","Garados"]}]);
+  expect(next.genlocke.stages[0].snapshot.teams).toEqual(save.teams);
+  expect(getTeams(next,2).every(team=>team.every(name=>name===""))).toBe(true);
+});
+
+test("legacy solo team is archived but an explicitly cleared team cannot be resurrected", () => {
+  const {teams,...legacy}=makeSave();
+  expect(finishStage(legacy,[],[]).genlocke.stages[0].hall[0].pokemon).toEqual(["Glurak"]);
+  expect(()=>finishStage({...legacy,teams:[[]]},[],[])).toThrow(/aktiven? Team/);
+});
+
+test("a missing Duo team cannot advance the edition or clear encounters", () => {
+  const genlocke=createGenlocke({name:"Duo",editions:["Feuerrot","Smaragd"],mode:"duo"});
+  const save={genlocke,edition:"Feuerrot",teams:{team1:["Glurak"],team2:[]},encounters:{Route:{pokemon1:"Glurak"}}};
+  expect(()=>finishStage(save,[],[],[],[],2)).toThrow(/beiden Spielern/);
+  expect(save.genlocke.currentIndex).toBe(0);
+  expect(save.encounters.Route.pokemon1).toBe("Glurak");
+});
